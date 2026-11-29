@@ -820,8 +820,13 @@ img {
 }
 .gheart {
   flex: 0 0 auto;
-  font-size: 18px;
-  line-height: 1;
+  width: 19px;
+  height: 16px;
+  fill: rgba(199, 173, 120, 0.16);
+  stroke: var(--gold-deep);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 .gname {
   font-family: var(--font-serif-jp), serif;
@@ -836,37 +841,38 @@ img {
   color: var(--ink);
   letter-spacing: 0.02em;
 }
+/* 空き状況の札：白地に細い金の縁。状況は左の小さな点の色で見分ける（空きあり=緑・残りわずか=橙・満員/受付終了=灰） */
 .gstatus {
   margin-left: auto;
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-family: var(--font-serif-jp), serif;
   font-size: 11px;
-  letter-spacing: 0.02em;
-  padding: 3px 9px;
+  letter-spacing: 0.08em;
+  padding: 3px 11px 3px 9px;
   border-radius: 999px;
-  border: 1px solid transparent;
+  border: 1px solid var(--gold-line);
+  background: #fff;
+  color: var(--brown);
   white-space: nowrap;
+  box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 3px rgba(217, 201, 163, 0.45);
 }
-.gstatus.ok {
-  color: #1f7a4d;
-  background: #e7f5ec;
-  border-color: #b9e0c8;
+.gstatus::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+  flex: 0 0 auto;
 }
-.gstatus.few {
-  color: #b5641b;
-  background: #fbefe1;
-  border-color: #eccfa9;
-}
-.gstatus.full {
-  color: #8a8a8a;
-  background: #eeeeee;
-  border-color: #d8d8d8;
-}
-.gstatus.closed {
-  color: #9a3540;
-  background: #f6e6e8;
-  border-color: #e2c1c6;
-}
+.gstatus.ok::before { background: #2f9461; box-shadow: 0 0 0 2px rgba(47, 148, 97, 0.15); }
+.gstatus.few::before { background: #d9822b; box-shadow: 0 0 0 2px rgba(217, 130, 43, 0.15); }
+.gstatus.full { color: #8a8a8a; border-color: #d8d2c6; }
+.gstatus.full::before { background: #b3b3b3; }
+.gstatus.closed { color: #8a8a8a; border-color: #d8d2c6; }
+.gstatus.closed::before { background: #b3b3b3; }
 
 /* =========================================================
    SECTION BAND
