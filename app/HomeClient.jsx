@@ -250,9 +250,6 @@ export default function HomeClient() {
           ))}
         </div>
 
-        {/* ---------- 人気セラピストランキング（管理画面の「表示順」の上位5人。1枚ずつスライド） ---------- */}
-        <RankingSlider base="" />
-
         {/* ---------- 店舗紹介（ページの主見出し＋特徴＋主要ページへの導線） ---------- */}
         <section className="home-intro" aria-labelledby="home-h1">
           <h1 className="home-intro-h1" id="home-h1">
@@ -337,6 +334,9 @@ export default function HomeClient() {
             ))}
           </div>
         </section>
+
+        {/* ---------- 人気セラピストランキング（管理画面の「表示順」の上位5人。1枚ずつスライド） ---------- */}
+        <RankingSlider base="" />
 
         {/* ---------- NEW FACE（新人情報） ---------- */}
         <div className="section-head">
