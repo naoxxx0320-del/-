@@ -317,7 +317,11 @@ export default function HomeClient() {
                 <ul className="guide-list">
                   {g.list.map((t, j) => (
                     <li key={j}>
-                      <span className="gheart" aria-hidden="true">💖</span>
+                      <svg className="gheart" viewBox="0 0 24 20" aria-hidden="true">
+                        {/* 店名のダイヤを細い金の線で（上面・カット面の線入り） */}
+                        <path d="M6 1h12l5 6-11 12L1 7z" />
+                        <path d="M1 7h22M9 1 7 7l5 12 5-12-2-6M7 7l5-6 5 6" />
+                      </svg>
                       <span className="gname">{t.nameFull || t.name}</span>
                       {t.time && <span className="gtime">{t.time}〜</span>}
                       {t.status && (
