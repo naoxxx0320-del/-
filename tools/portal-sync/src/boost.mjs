@@ -22,8 +22,16 @@ const STATE = join(OUT, "boost-state.json");
 const log = (s) => { console.log(s); mkdirSync(OUT, { recursive: true, mode: 0o700 }); appendFileSync(join(OUT, "boost-log.txt"), `${new Date().toISOString()} ${s}\n`); };
 const readJSON = (p, fb) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fb; } };
 const jst = (ms = Date.now()) => new Date(ms + 9 * 3600e3);
-/** 駅ちかの回数は深夜0時にリセット：暦の日付で数える。配分は 10:00〜翌5:00 の営業時間の中で */
+/** 駅ちかの回数は深夜0時にリセット：暦の日付で数える。配分はその日の 0:00〜5:00・10:00〜24:00 の中で（ekichikaElapsed） */
 const calDay = () => jst().toISOString().slice(0, 10);
+/** 駅ちかの配分：回数は暦の0時に戻るので、その日の 0:00〜5:00 と 10:00〜24:00（合わせて19時間）に均等に配る。
+ *  戻り値は「その日に使える時間のうち、今までに過ぎた分」（0〜1140） */
+export function ekichikaElapsed(calMin) {
+  if (calMin < 5 * 60) return calMin;
+  if (calMin < 10 * 60) return 5 * 60;
+  return Math.min(19 * 60, 5 * 60 + (calMin - 10 * 60));
+}
+const calMinutes = () => { const j = jst(); return j.getUTCHours() * 60 + j.getUTCMinutes(); };
 function bizMinutes() { const j = jst(); const m = j.getUTCHours() * 60 + j.getUTCMinutes(); return m < 6 * 60 ? m + 24 * 60 : m; }
 
 async function ekichikaBoost(page, { dryRun }) {
@@ -147,7 +155,7 @@ async function main() {
   try {
     const peek = await ekichikaBoost(page, { dryRun: true });
     if (st.quota == null) st.quota = st.count + peek.before.remain; // その日の上限＝押した回数＋残り
-    const want = process.argv.includes("--now") ? st.count + 1 : allowedSoFar(st.quota, bizMinutes());
+    const want = process.argv.includes("--now") ? st.count + 1 : allowedSoFar(st.quota, ekichikaElapsed(calMinutes()), { start: 0, end: 19 * 60 });
     const head = `駅ちか 一括上位表示：今日 ${st.count}回押した／残り ${peek.before.remain}回（最終 ${peek.before.last || "—"}）`;
     if (cmd !== "run" && cmd !== "plan") throw new Error("使い方：node src/boost.mjs plan | run [--now]");
     if (cmd === "plan") console.log(`${head}${st.count < want && peek.before.remain > 0 ? " … 今押せます" : " … 次の時間を待ちます"}`);
