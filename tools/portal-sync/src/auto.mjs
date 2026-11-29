@@ -77,6 +77,12 @@ async function main() {
   const bo = run(["src/boost.mjs", DRY ? "plan" : "run"]);
   log(`上位表示：${bo.out.split("\n").filter(Boolean).pop() || ""}`);
   if (!bo.ok) problems.push("上位表示で止まりました");
+  // ④' 自社サイトの組み立て直し（GitHub の定時実行が間引かれるため、毎時ここから呼び出す）
+  if (!DRY) {
+    const sr = run(["src/site-refresh.mjs"], { timeoutMs: 60e3 });
+    log(sr.out.split("\n").filter(Boolean).pop() || "サイトの組み立て直し：（結果なし）");
+    if (!sr.ok) problems.push("自社サイトの組み立て直しを呼び出せませんでした");
+  }
   // ⑤ 週の集客レポート（月曜9時以降に1回。Mac の中にページを作って通知する）
   if (!DRY) {
     const rp = run(["src/report.mjs", "auto"], { timeoutMs: 10 * 60e3 });
