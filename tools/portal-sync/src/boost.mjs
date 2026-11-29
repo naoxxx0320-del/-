@@ -124,11 +124,14 @@ async function estamaGuestRead(page) {
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   const rows = await page.evaluate((keys) => keys.map(([key, label]) => {
     const a = document.querySelector(`a.send-easy_post2[data-post='single_appeal_exec'][data-row='${key},guest_appeal']`);
-    const row = a && (a.closest("tr") || a.parentElement.parentElement);
+    // 回数を使い切ると「アピールする」が消えるため、行はコンテンツ名（店舗情報など）からも探す
+    const row = (a && (a.closest("tr") || a.parentElement.parentElement)) || [...document.querySelectorAll("tr")].find((tr) => tr.innerText.trim().startsWith(label));
     const text = row ? row.innerText : "";
-    return { key, label, found: !!a, remain: Number((text.match(/残り\s*(\d+)\s*回/) || [])[1]), last: ((text.match(/最終アピール\s*([^\n]+)/) || [])[1] || "").trim() };
+    const n = (text.match(/残り\s*(\d+)\s*回/) || [])[1];
+    return { key, label, found: !!a, hasRow: !!row, remain: n != null ? Number(n) : a ? NaN : 0, last: ((text.match(/最終アピール\s*([^\n]+)/) || [])[1] || "").trim() };
   }), GUEST);
-  for (const r of rows) if (!r.found || !Number.isFinite(r.remain)) throw new Error(`エステ魂の集客ワンクリックアピール「${r.label}」を読めません。押さずに止めました`);
+  // 行がない・ボタンがあるのに残り回数が読めない・残りがあるのにボタンがない → 押さずに止める（使い切ってボタンが消えたのは正常）
+  for (const r of rows) if (!r.hasRow || !Number.isFinite(r.remain) || (r.remain > 0 && !r.found)) throw new Error(`エステ魂の集客ワンクリックアピール「${r.label}」を読めません。押さずに止めました`);
   return rows;
 }
 async function estamaGuestPress(page, key) {
