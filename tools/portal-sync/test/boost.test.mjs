@@ -31,3 +31,15 @@ test("複数の日：今日のアピールが少ない人から（同じなら�
   assert.equal(pickAppeal(rows, { nowMin: 20 * 60, remain: 1, done: ["2", "1"] }).name, "ななお"); // さらは退勤後
   assert.equal(pickAppeal(rows, { nowMin: 25 * 60, remain: 3 }), null); // 全員退勤後
 });
+
+test("駅ちかの配分：暦の0時で区切り、0〜5時と10〜24時に配る（夜中に押した分で昼が止まらない）", async () => {
+  const { ekichikaElapsed } = await import("../src/boost.mjs");
+  const { allowedSoFar } = await import("../src/news/compose.mjs");
+  const want = (h, m = 0) => allowedSoFar(30, ekichikaElapsed(h * 60 + m), { start: 0, end: 19 * 60 });
+  assert.equal(ekichikaElapsed(4 * 60), 240);
+  assert.equal(ekichikaElapsed(7 * 60), 300); // 5〜10時は進まない
+  assert.equal(ekichikaElapsed(23 * 60), 300 + 13 * 60);
+  assert.ok(want(5, 10) >= 6 && want(5, 10) <= 9); // 夜中の分は 0〜5時の割合だけ
+  assert.ok(want(14, 7) > 6); // 夜中に6回押していても、昼は押せる
+  assert.equal(want(23, 59), 30);
+});
