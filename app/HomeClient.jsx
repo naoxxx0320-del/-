@@ -12,6 +12,7 @@ import links from "../data/links.json";
 import banners from "../data/banners.json";
 import { byRank } from "./_components/rank";
 import RelaxiTimeline from "./_components/RelaxiTimeline";
+import RankingSlider from "./_components/RankingSlider";
 import { publicPosts, dateLabel } from "./_lib/news";
 import price from "../data/price.json";
 import offersData from "../data/offers.json";
@@ -248,6 +249,9 @@ export default function HomeClient() {
             </button>
           ))}
         </div>
+
+        {/* ---------- 人気セラピストランキング（管理画面の「表示順」の上位5人。1枚ずつスライド） ---------- */}
+        <RankingSlider base="" />
 
         {/* ---------- 店舗紹介（ページの主見出し＋特徴＋主要ページへの導線） ---------- */}
         <section className="home-intro" aria-labelledby="home-h1">
