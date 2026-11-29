@@ -6952,3 +6952,61 @@ body:has(.rec-page) .aichat-fab {
 .tdd-img { display: block; width: 100%; max-width: 360px; max-height: 420px; object-fit: cover; border-radius: 10px; margin: 0 auto 8px; background: #efe6d6; }
 .tdd-text { margin: 0; font-size: 13.5px; line-height: 1.75; color: #3d3226; overflow-wrap: anywhere; }
 .tdd-more { display: block; margin-top: 10px; text-align: center; font-size: 12.5px; color: #8a6a2f; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ================= 人気セラピストランキング（トップ・1枚ずつスライド） ================= */
+.rkg { position: relative; z-index: 2; padding-bottom: 6px; }
+.rkg-track {
+  display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  padding: 18px 10% 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none; outline: none;
+}
+.rkg-track::-webkit-scrollbar { display: none; }
+.rkg-track:focus-visible { box-shadow: inset 0 0 0 2px var(--gold-2); border-radius: 10px; }
+.rkg-card {
+  flex: 0 0 80%; scroll-snap-align: center; scroll-snap-stop: always;
+  background: linear-gradient(180deg, #fffdf9 0%, var(--paper) 100%);
+  border: 1px solid var(--gold-soft); border-radius: 14px; box-shadow: var(--shadow-1);
+  transform: scale(0.94); opacity: 0.72; transition: transform 0.35s ease, opacity 0.35s ease, box-shadow 0.35s ease;
+}
+.rkg-card.is-active { transform: scale(1); opacity: 1; box-shadow: var(--shadow-2); }
+.rkg-link { display: block; padding: 12px 12px 16px; color: inherit; text-decoration: none; }
+.rkg-head { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; }
+.rkg-crown { width: 42px; height: 29px; filter: drop-shadow(0 2px 2px rgba(80, 60, 20, 0.25)); }
+.rkg-crown.gold { fill: #c9a24a; }
+.rkg-crown.silver { fill: #a9adb3; }
+.rkg-crown.bronze { fill: #b0794a; }
+.rkg-no { font-variant-numeric: lining-nums; font-feature-settings: "lnum" 1; font-family: var(--font-serif-en), serif; font-size: 34px; line-height: 1; letter-spacing: 0.02em; color: var(--gold-deep); }
+.rkg-card.gold .rkg-no { color: #a9832f; }
+.rkg-card.silver .rkg-no { color: #7c8189; }
+.rkg-card.bronze .rkg-no { color: #946035; }
+.rkg-no-en { font-size: 20px; margin-right: 2px; font-style: italic; }
+.rkg-frame { position: relative; padding: 7px; border: 1px solid var(--gold-line); border-radius: 10px; background: #fff; }
+.rkg-frame::before { content: ""; position: absolute; inset: 3px; border: 1px solid var(--gold-soft); border-radius: 8px; pointer-events: none; z-index: 1; }
+.rkg-corner { position: absolute; width: 18px; height: 18px; border: 2px solid var(--gold); z-index: 2; pointer-events: none; }
+.rkg-corner.tl { top: -2px; left: -2px; border-right: 0; border-bottom: 0; border-top-left-radius: 10px; }
+.rkg-corner.tr { top: -2px; right: -2px; border-left: 0; border-bottom: 0; border-top-right-radius: 10px; }
+.rkg-corner.bl { bottom: -2px; left: -2px; border-right: 0; border-top: 0; border-bottom-left-radius: 10px; }
+.rkg-corner.br { bottom: -2px; right: -2px; border-left: 0; border-top: 0; border-bottom-right-radius: 10px; }
+.rkg-card.gold .rkg-frame { border-color: #c9a24a; box-shadow: 0 0 0 1px rgba(201, 162, 74, 0.25); }
+.rkg-photo { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; background: var(--cream); }
+.rkg-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center top; display: block; }
+.rkg-ph { position: absolute; inset: 0; display: grid; place-items: center; color: var(--gold-soft); font-size: 40px; }
+.rkg-body { text-align: center; padding-top: 12px; }
+.rkg-name { font-family: var(--font-serif-jp), serif; font-size: 22px; letter-spacing: 0.12em; color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+.rkg-new { font-family: var(--font-serif-en), serif; font-size: 12px; letter-spacing: 0.08em; color: #fff; background: var(--pink); border-radius: 999px; padding: 1px 8px; }
+.rkg-shift { margin: 8px auto 0; display: inline-block; font-size: 13px; letter-spacing: 0.04em; color: var(--brown); border: 1px solid var(--gold-soft); border-radius: 999px; padding: 3px 12px; background: #fff; }
+.rkg-shift.today { color: #fff; background: linear-gradient(90deg, var(--gold-deep), var(--gold-2)); border-color: transparent; }
+.rkg-shift.none { color: var(--brown-2); opacity: 0.8; }
+.rkg-more { display: block; margin-top: 10px; font-size: 12px; letter-spacing: 0.12em; color: var(--gold-deep); }
+.rkg-more::after { content: " ›"; }
+.rkg-ctrl { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 6px; }
+.rkg-btn {
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--gold-line); background: #fff; color: var(--gold-deep);
+  font-size: 24px; line-height: 1; display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-1);
+}
+.rkg-btn:disabled { opacity: 0.35; cursor: default; }
+.rkg-btn:focus-visible, .rkg-dot:focus-visible { outline: 2px solid var(--gold-deep); outline-offset: 2px; }
+.rkg-dots { display: flex; gap: 8px; }
+.rkg-dot { width: 9px; height: 9px; border-radius: 50%; border: 1px solid var(--gold); background: transparent; padding: 0; cursor: pointer; transition: width 0.25s ease, background 0.25s ease; }
+.rkg-dot.on { width: 22px; border-radius: 6px; background: var(--gold); }
+.rkg-count { text-align: center; margin: 6px 0 0; font-family: var(--font-serif-en), serif; font-size: 15px; letter-spacing: 0.1em; color: var(--gold-deep); }
+@media (prefers-reduced-motion: reduce) { .rkg-track { scroll-behavior: auto; } .rkg-card, .rkg-dot { transition: none; } }
