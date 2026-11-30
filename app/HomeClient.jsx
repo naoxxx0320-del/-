@@ -548,7 +548,7 @@ export default function HomeClient() {
           {banners.items
             .filter((b) => b.top)
             .map((b) => (
-              <a href={b.href} target="_blank" rel="noopener noreferrer" key={b.href}>
+              <a href={b.href} target="_blank" rel={b.rel || "noopener noreferrer"} title={b.title} key={b.href}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={b.src} alt={b.alt} width={b.w} height={b.h} loading="lazy" />
                 <span className="home-links-label">{b.label}</span>
