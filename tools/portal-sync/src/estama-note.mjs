@@ -41,6 +41,12 @@ export function noteTitle(text) {
 export const noteCategory = (text) => (/出勤|空き枠|ご案内|待機|スケジュール|schedule/i.test(String(text || "")) ? "3" : "1");
 /** 二重投稿を見分ける目印（空白を除いた先頭20字。元の文章で見る） */
 export const noteMark = (text) => [...norm(text)].slice(0, 20).join("");
+/** 二重投稿を見分ける目印の候補：先頭20字と、本文の中の長めの行（空白を除いて12字以上）の先頭15字。
+ *  本人が1行目を変えて同じ内容を投稿している場合も見つけるため。短いあいさつの行は、別の日記と取り違えないよう使わない */
+export function noteMarks(text) {
+  const lines = String(text || "").split("\n").map((l) => norm(l)).filter((l) => [...l].length >= 12).map((l) => [...l].slice(0, 15).join(""));
+  return [...new Set([noteMark(text), ...lines.slice(0, 4)])].filter(Boolean);
+}
 
 async function proxyLogin(page, name) {
   await page.goto("https://estama.jp/admin/tamathera/therapist/", { waitUntil: "load" }); await page.waitForTimeout(2500);
@@ -54,7 +60,8 @@ async function proxyLogin(page, name) {
 }
 async function noteHas(page, text) {
   await page.goto("https://estama.jp/tamathera/diary/", { waitUntil: "load" }); await page.waitForTimeout(2500);
-  return norm(await page.evaluate(() => document.body.innerText)).includes(noteMark(text));
+  const page_ = norm(await page.evaluate(() => document.body.innerText));
+  return noteMarks(text).some((m) => page_.includes(m));
 }
 
 async function postOne(page, d) {
