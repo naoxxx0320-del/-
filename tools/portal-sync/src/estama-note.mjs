@@ -65,7 +65,7 @@ async function proxyLogin(page, name) {
 }
 /** 本人の写メNoteに同じ文章があるか。一覧（管理）は題名だけなので、本文が出るお店の公開ページ「セラピスト写メNote」で見る */
 async function noteHas(page, castId, text) {
-  await page.goto(`https://estama.jp/shop/52057/bloglist/?cast_id=${encodeURIComponent(castId)}`, { waitUntil: "load" }); await page.waitForTimeout(2500);
+  await page.goto(`https://estama.jp/shop/52057/bloglist/?cast_id=${encodeURIComponent(castId)}`, { waitUntil: "domcontentloaded", timeout: 60000 }); await page.waitForTimeout(3000);
   const page_ = norm(await page.evaluate(() => document.body.innerText));
   return noteMarks(text).some((m) => page_.includes(m));
 }
