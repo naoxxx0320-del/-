@@ -63,10 +63,18 @@ async function main() {
   const rx = run(["src/rx-post.mjs", DRY ? "plan" : "run"]);
   log(`リラクシィ：${rx.out.split("\n").filter(Boolean).slice(-2).join(" / ")}`);
   if (!rx.ok) { problems.push("リラクシィへの転載で止まりました"); if (/ログインしていません/.test(rx.out)) problems.push("リラクシィに店舗アカウントでログインしてください"); }
+  // ②'' 写メ日記の転載（エステ魂の写メNote：魂セラピストの本人として）
+  const en = run(["src/estama-note.mjs", DRY ? "plan" : "run"]);
+  log(`写メNote：${en.out.split("\n").filter(Boolean).slice(-2).join(" / ")}`);
+  if (!en.ok) problems.push("エステ魂の写メNoteへの転載で止まりました");
   // ③ 空き時間の告知（11時・15時・19時の回だけ。ニュースの件数に数える）
   const va = run(["src/vacancy.mjs", DRY ? "plan" : "run"]);
   log(`空き時間の告知：${va.out.split("\n").filter(Boolean).slice(-1)[0] || ""}`);
   if (!va.ok) problems.push("空き時間の告知で止まりました");
+  // ③'' エステ魂の即セラ（出勤中で、すぐに空きがある人だけオン。1時間で自動でオフになるので毎時入れ直す）
+  const so = run(["src/estama-soku.mjs", DRY ? "plan" : "run"], { timeoutMs: 10 * 60e3 });
+  log(so.out.split("\n").filter(Boolean).slice(-1)[0] || "即セラ：（結果なし）");
+  if (!so.ok) problems.push("エステ魂の即セラで止まりました");
   // ③' ニュース
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);

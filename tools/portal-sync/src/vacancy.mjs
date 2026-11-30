@@ -31,7 +31,7 @@ const ymdSlash = (iso) => { const [y, m, d] = iso.split("-").map(Number); return
 const nextIso = (iso) => new Date(Date.parse(iso + "T00:00:00Z") + 86400e3).toISOString().slice(0, 10);
 
 /** 予約の入っている時間（本日と、翌0時以降のために翌日の分も）。読めなければ例外 */
-async function readBusy(today) {
+export async function readBusy(today) {
   const cfg = readJSON(join(REPO, "data", "reserve-config.json"), {});
   const api = String(cfg.apiV2 || "").trim();
   if (!api) throw new Error("data/reserve-config.json に apiV2 がありません");
