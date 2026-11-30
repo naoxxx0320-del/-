@@ -53,8 +53,10 @@ async function proxyLogin(page, name) {
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   const btn = page.locator(`button.btn-proxy-login[data-cast-name='${name}'][data-cast-state='active']`);
   if ((await btn.count()) !== 1) throw new Error(`魂セラピストで「${name}」が利用中ではありません（代わりにログインできません）`);
-  await Promise.all([page.waitForURL((u) => /estama\.jp\/tamathera\//.test(String(u)) && !/\/admin\//.test(String(u)), { timeout: 30000 }).catch(() => {}), btn.click()]);
-  await page.waitForTimeout(3000);
+  // 「本人の代わりにログイン」は新しいタブで開く。開いたタブで本人のログインが済んだら閉じ、同じブラウザのまま本人の画面へ進む
+  const [tab] = await Promise.all([page.context().waitForEvent("page", { timeout: 30000 }).catch(() => null), btn.click()]);
+  if (tab) { await tab.waitForLoadState("load").catch(() => {}); await tab.waitForTimeout(2500); await tab.close().catch(() => {}); }
+  await page.goto("https://estama.jp/tamathera/", { waitUntil: "load" }); await page.waitForTimeout(2500);
   const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);
   if (who !== name) throw new Error(`「${name}」として入れませんでした（今は ${who || "不明"}）`);
 }
