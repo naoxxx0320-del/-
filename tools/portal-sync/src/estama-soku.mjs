@@ -58,8 +58,9 @@ async function main() {
       try {
         await page.goto("https://estama.jp/admin/tamathera/therapist/", { waitUntil: "load" }); await page.waitForTimeout(2000);
         const btn = page.locator(`button.btn-proxy-login[data-cast-name='${w.name}'][data-cast-state='active']`);
-        await Promise.all([page.waitForURL((u) => /estama\.jp\/tamathera\//.test(String(u)) && !/\/admin\//.test(String(u)), { timeout: 30000 }).catch(() => {}), btn.click()]);
-        await page.waitForTimeout(2500);
+        // 「本人の代わりにログイン」は新しいタブで開く。本人のログインが済んだら閉じる
+        const [tab] = await Promise.all([page.context().waitForEvent("page", { timeout: 30000 }).catch(() => null), btn.click()]);
+        if (tab) { await tab.waitForLoadState("load").catch(() => {}); await tab.waitForTimeout(2500); await tab.close().catch(() => {}); }
         await page.goto("https://estama.jp/tamathera/sokuthera/", { waitUntil: "load" }); await page.waitForTimeout(2500);
         const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);
         if (who !== w.name) throw new Error(`「${w.name}」として入れませんでした（今は ${who || "不明"}）`);
