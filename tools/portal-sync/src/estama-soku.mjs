@@ -58,7 +58,7 @@ async function main() {
       try {
         await page.goto("https://estama.jp/admin/tamathera/therapist/", { waitUntil: "load" }); await page.waitForTimeout(2000);
         const btn = page.locator(`button.btn-proxy-login[data-cast-name='${w.name}'][data-cast-state='active']`);
-        await Promise.all([page.waitForURL(/\/tamathera\//, { timeout: 30000 }).catch(() => {}), btn.click()]);
+        await Promise.all([page.waitForURL((u) => /estama\.jp\/tamathera\//.test(String(u)) && !/\/admin\//.test(String(u)), { timeout: 30000 }).catch(() => {}), btn.click()]);
         await page.waitForTimeout(2500);
         await page.goto("https://estama.jp/tamathera/sokuthera/", { waitUntil: "load" }); await page.waitForTimeout(2500);
         const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);

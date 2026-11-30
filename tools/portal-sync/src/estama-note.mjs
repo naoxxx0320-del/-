@@ -53,7 +53,7 @@ async function proxyLogin(page, name) {
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   const btn = page.locator(`button.btn-proxy-login[data-cast-name='${name}'][data-cast-state='active']`);
   if ((await btn.count()) !== 1) throw new Error(`魂セラピストで「${name}」が利用中ではありません（代わりにログインできません）`);
-  await Promise.all([page.waitForURL(/\/tamathera\//, { timeout: 30000 }).catch(() => {}), btn.click()]);
+  await Promise.all([page.waitForURL((u) => /estama\.jp\/tamathera\//.test(String(u)) && !/\/admin\//.test(String(u)), { timeout: 30000 }).catch(() => {}), btn.click()]);
   await page.waitForTimeout(3000);
   const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);
   if (who !== name) throw new Error(`「${name}」として入れませんでした（今は ${who || "不明"}）`);
