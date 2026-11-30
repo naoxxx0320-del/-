@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+// エステ魂「ご案内状況」（1日24回・朝6時に戻る）：出勤中のセラピストがいる間、30分ごとに「◎今すぐご案内可」で表示する（オーナーの依頼 2026-11-30）
+//   node src/estama-gonow.mjs plan  … 誰をどの状況にするか表示するだけ
+//   node src/estama-gonow.mjs run   … セラピストごとの状況を保存し、「◎今すぐご案内可」で表示する（1回使う）
+// セラピストごとの状況（オーナーの選択：出勤中はいつも「今すぐ」）：出勤中＝今すぐ／出勤前＝ご予約受付中／退勤後＝受付終了。
+// 呼び出し：毎時7分の自動実行（auto.mjs）と、毎時37分の launchd（jp.aromadiamond.portal-gonow）。前回から25分たっていなければ使わない。
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { loadSource, displayNameMap } from "./source.mjs";
+import { collectShifts, bizToday } from "./shifts.mjs";
+
+const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
+const OUT = join(HERE, "out");
+const STATE = join(OUT, "estama-gonow-state.json");
+const log = (s) => { console.log(s); mkdirSync(OUT, { recursive: true, mode: 0o700 }); appendFileSync(join(OUT, "estama-gonow-log.txt"), `${new Date().toISOString()} ${s}\n`); };
+const readJSON = (p, fb) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fb; } };
+export const STATUS = { now: "1", before: "7", after: "9" }; // 今すぐ・ご予約受付中・受付終了
+export const MIN_GAP_MIN = 25;
+
+/** 出勤の状況：出勤中（start〜end）＝now、出勤前＝before、退勤後＝after、出勤なし＝null */
+export function phaseOf(shift, nowMin) {
+  if (!shift || shift.start == null || shift.end == null) return null;
+  if (nowMin < shift.start) return "before";
+  if (nowMin < shift.end) return "now";
+  return "after";
+}
+
+async function main() {
+  const cmd = process.argv[2] || "plan";
+  if (!["plan", "run"].includes(cmd)) throw new Error("使い方：node src/estama-gonow.mjs plan | run");
+  const config = JSON.parse(readFileSync(join(HERE, "config.local.json"), "utf8"));
+  const today = bizToday();
+  const nowMin = Math.floor((Date.now() - Date.parse(today + "T00:00:00+09:00")) / 60000);
+  const { schedule, roster } = await loadSource(config);
+  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const working = todays.filter((s) => phaseOf(s, nowMin) === "now");
+  if (!working.length) { console.log("ご案内状況：今出勤している人はいません"); return; }
+  const state = readJSON(STATE, {});
+  if (cmd === "run" && state.lastAt && Date.now() - state.lastAt < MIN_GAP_MIN * 60e3) { console.log("ご案内状況：前回から30分たっていないため、次の回にします"); return; }
+  const { chromium } = await import("playwright");
+  const b = await chromium.connectOverCDP(config.browserCdpUrl || "http://127.0.0.1:9333", { timeout: 5000 }).catch(() => null);
+  if (!b) throw new Error("作業用ブラウザが開いていません（node src/browser.mjs で開いてください）");
+  const page = await b.contexts()[0].newPage();
+  const seen = [];
+  page.on("dialog", async (d) => { seen.push(d.message()); try { if (/表示|保存|よろしい|消費/.test(d.message())) await d.accept(); else await d.dismiss(); } catch {} });
+  try {
+    await page.goto("https://estama.jp/admin/go_now/", { waitUntil: "load" }); await page.waitForTimeout(2500);
+    if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
+    const remain = async () => Number(((await page.evaluate(() => document.body.innerText)).match(/本日の残り回数\s*(\d+)\s*回/) || [])[1]);
+    const before = await remain();
+    if (!Number.isFinite(before)) throw new Error("ご案内状況の残り回数を読めません。押さずに止めました");
+    // 表の各行：名前と、状況の選択欄（current_work[cast][ID][current_work_status]）
+    const rows = await page.evaluate(() => [...document.querySelectorAll("select[name^='current_work[cast]']")].map((s) => {
+      let r = s; for (let i = 0; i < 8 && r.parentElement && !/\d{1,2}:\d{2}/.test(r.innerText || ""); i++) r = r.parentElement;
+      const name = ((r.innerText || "").split("\n").map((x) => x.trim()).find((x) => x && !/\d{1,2}:\d{2}|ご案内状況|未設定/.test(x)) || "");
+      return { sel: s.getAttribute("name"), name, value: s.value };
+    }));
+    const plan = rows.map((r) => { const sh = todays.find((s) => s.name === r.name); const ph = phaseOf(sh, nowMin); return { ...r, phase: ph, want: ph ? STATUS[ph] : null }; });
+    const label = { now: "今すぐ", before: "ご予約受付中", after: "受付終了" };
+    const head = `ご案内状況：残り ${before}回／${plan.map((r) => `${r.name}=${r.phase ? label[r.phase] : "出勤表になし（触らない）"}`).join("・")}`;
+    if (cmd === "plan") { console.log(`${head} … 「◎今すぐご案内可」で表示できます`); return; }
+    if (before <= 0) { log(`${head} … 今日の回数を使い切っています`); return; }
+    if (!plan.some((r) => r.phase === "now")) { log(`${head} … エステ魂の出勤表に、今出勤中の人が見当たりません。押しません`); return; }
+    for (const r of plan) if (r.want && r.value !== r.want) await page.locator(`select[name='${r.sel}']`).selectOption(r.want);
+    const save = page.locator("a.send-shop_wait_save").first();
+    if (!(await save.count())) throw new Error("「ご案内状況を保存する」が見つかりません");
+    const sres = page.waitForResponse((x) => x.request().method() === "POST" && /estama\.jp/.test(x.url()), { timeout: 20000 }).catch(() => null);
+    await save.click(); await sres; await page.waitForTimeout(2500);
+    const btn = page.locator("a.send-shop_wait_status[data-type='1']").first();
+    if (!(await btn.count())) throw new Error("「◎今すぐご案内可で表示」が見つかりません");
+    const bres = page.waitForResponse((x) => x.request().method() === "POST" && /estama\.jp/.test(x.url()), { timeout: 20000 }).catch(() => null);
+    await btn.click(); await bres; await page.waitForTimeout(3000);
+    await page.reload({ waitUntil: "load" }); await page.waitForTimeout(2500);
+    const after = await remain();
+    const ok = Number.isFinite(after) && after < before;
+    if (ok) { state.lastAt = Date.now(); mkdirSync(OUT, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(state, null, 1)); }
+    log(`${head} … ${ok ? "「◎今すぐご案内可」で表示しました" : "押しましたが残り回数が減っていません（画面で確認してください）"}（残り ${before} → ${after}）${seen.length ? `［${seen.join(" / ")}］` : ""}`);
+    if (!ok) process.exitCode = 1;
+  } finally { await page.close().catch(() => {}); await b.close().catch(() => {}); }
+}
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch((e) => { log("ご案内状況：止まりました：" + e.message); process.exitCode = 1; });
