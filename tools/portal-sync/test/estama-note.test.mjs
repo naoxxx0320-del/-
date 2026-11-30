@@ -36,3 +36,14 @@ test("二重投稿：本人が1行目を変えて同じ内容を出していて�
   assert.ok(noteMarks(src).some((m) => existing.includes(m)));
   assert.ok(!noteMarks("おはようございます🤍\n今日はいいお天気").some((m) => "おはようございます🤍昨日はありがとう".includes(m)));
 });
+
+test("ご案内状況：出勤前・出勤中・退勤後", async () => {
+  const { phaseOf, STATUS } = await import("../src/estama-gonow.mjs");
+  const sh = { start: 13 * 60, end: 19 * 60 };
+  assert.equal(phaseOf(sh, 12 * 60), "before");
+  assert.equal(phaseOf(sh, 13 * 60), "now");
+  assert.equal(phaseOf(sh, 18 * 60 + 59), "now");
+  assert.equal(phaseOf(sh, 19 * 60), "after");
+  assert.equal(phaseOf(null, 600), null);
+  assert.equal(STATUS.now, "1");
+});

@@ -7,6 +7,8 @@
 //   ・jp.aromadiamond.portal-browser：作業用ブラウザを開いたままにする（閉じたら開き直す）。caffeinate で Mac のスリープを止める
 //     （-i：操作がないときのスリープ、-s：電源アダプタ接続中のスリープ。バッテリーでふたを閉じたときのスリープは止められない）
 //   ・jp.aromadiamond.portal-auto   ：1時間ごと（毎時7分）に src/auto.mjs を実行する
+//   ・jp.aromadiamond.portal-gonow  ：毎時37分に src/estama-gonow.mjs run（エステ魂のご案内状況を30分ごとにするため）
+//   node src/install-auto.mjs install --only <ラベル> … その1つだけ登録し直す
 // 記録：tools/portal-sync/out/launchd-*.log
 import { writeFileSync, mkdirSync, existsSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,7 +30,15 @@ const JOBS = {
     args: [NODE, join(HERE, "src", "auto.mjs")],
     extra: "<key>StartCalendarInterval</key><dict><key>Minute</key><integer>7</integer></dict>",
   },
+  // エステ魂のご案内状況を30分ごとにするため、毎時37分にもこれだけ動かす（7分は auto.mjs の中で動く）
+  "jp.aromadiamond.portal-gonow": {
+    args: [NODE, join(HERE, "src", "estama-gonow.mjs"), "run"],
+    extra: "<key>StartCalendarInterval</key><dict><key>Minute</key><integer>37</integer></dict>",
+  },
 };
+// --only <ラベル>：その1つだけ登録し直す（作業用ブラウザを開き直さないため）
+const onlyI = process.argv.indexOf("--only");
+const ONLY = onlyI > 0 ? process.argv[onlyI + 1] : null;
 function plist(label, job) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -55,6 +65,7 @@ if (process.platform !== "darwin") throw new Error("Mac でだけ使えます");
 if (cmd === "install") {
   mkdirSync(AGENTS, { recursive: true }); mkdirSync(OUT, { recursive: true, mode: 0o700 });
   for (const [label, job] of Object.entries(JOBS)) {
+    if (ONLY && label !== ONLY) continue;
     const file = join(AGENTS, `${label}.plist`);
     lc("bootout", `gui/${uid}/${label}`);
     writeFileSync(file, plist(label, job));

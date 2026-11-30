@@ -75,6 +75,10 @@ async function main() {
   const so = run(["src/estama-soku.mjs", DRY ? "plan" : "run"], { timeoutMs: 10 * 60e3 });
   log(so.out.split("\n").filter(Boolean).slice(-1)[0] || "即セラ：（結果なし）");
   if (!so.ok) problems.push("エステ魂の即セラで止まりました");
+  // ③''' エステ魂のご案内状況（出勤中は「◎今すぐご案内可」。毎時37分にも launchd から動く）
+  const gn = run(["src/estama-gonow.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
+  log(gn.out.split("\n").filter(Boolean).slice(-1)[0] || "ご案内状況：（結果なし）");
+  if (!gn.ok) problems.push("エステ魂のご案内状況で止まりました");
   // ③' ニュース
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);
