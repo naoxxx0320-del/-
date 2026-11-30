@@ -28,3 +28,11 @@ test("即セラ：60分以内に始まる空きがある人だけ、呼びかけ
   assert.equal(sokuMessage({ start: 20 * 60 + 40 }), "本日20:40〜ご案内できます");
   assert.ok([...sokuMessage({ start: 25 * 60 })].length <= 20);
 });
+
+test("二重投稿：本人が1行目を変えて同じ内容を出していても見つける（短いあいさつの行は使わない）", async () => {
+  const { noteMarks } = await import("../src/estama-note.mjs");
+  const src = "本日、出勤です💗\nはじめまして✨\n今日からこちらのお店でお世話になります☺️\nよろしくお願いします";
+  const existing = "はじめまして✨ 今日からこちらのお店でお世話になります☺️ お部屋がとっても綺麗で".replace(/\s+/g, "");
+  assert.ok(noteMarks(src).some((m) => existing.includes(m)));
+  assert.ok(!noteMarks("おはようございます🤍\n今日はいいお天気").some((m) => "おはようございます🤍昨日はありがとう".includes(m)));
+});
