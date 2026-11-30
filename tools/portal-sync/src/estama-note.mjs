@@ -6,7 +6,8 @@
 // しくみ：お店の管理画面「魂セラピスト」の「本人の代わりにログイン」で本人として入り、写メNote「Noteを書く」から投稿する
 //   （代わりのログイン中もお店の管理画面のログインは切れない）。魂セラピストが「利用中」の人だけ。
 //   対象：02 の公開の日記（フォロワー限定・動画は除く）の直近30日分。6時間より前の日記は本文の先頭に「11/24の日記より」と元の日付を入れる。
-//   本人の写メNoteに同じ文章（先頭20字）がすでにあれば投稿しない（本人が直接投稿している場合の二重投稿を防ぐ）。
+//   本人の写メNoteに同じ文章がすでにあれば投稿しない（本人が直接投稿している場合の二重投稿を防ぐ。本文はお店の公開ページで見る）。
+//   1日10回の上限を使い切った人は次の日に回す。写真は切り抜きの画面で「追加する」。
 // 記録：out/estama-note-state.json（転載した 02 の投稿番号）、out/estama-note-log.txt
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, statSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -53,22 +54,29 @@ async function proxyLogin(page, name) {
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   const btn = page.locator(`button.btn-proxy-login[data-cast-name='${name}'][data-cast-state='active']`);
   if ((await btn.count()) !== 1) throw new Error(`魂セラピストで「${name}」が利用中ではありません（代わりにログインできません）`);
+  const castId = await btn.getAttribute("data-cast-id");
   // 「本人の代わりにログイン」は新しいタブで開く。開いたタブで本人のログインが済んだら閉じ、同じブラウザのまま本人の画面へ進む
   const [tab] = await Promise.all([page.context().waitForEvent("page", { timeout: 30000 }).catch(() => null), btn.click()]);
   if (tab) { await tab.waitForLoadState("load").catch(() => {}); await tab.waitForTimeout(2500); await tab.close().catch(() => {}); }
   await page.goto("https://estama.jp/tamathera/", { waitUntil: "load" }); await page.waitForTimeout(2500);
   const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);
   if (who !== name) throw new Error(`「${name}」として入れませんでした（今は ${who || "不明"}）`);
+  return castId;
 }
-async function noteHas(page, text) {
-  await page.goto("https://estama.jp/tamathera/diary/", { waitUntil: "load" }); await page.waitForTimeout(2500);
+/** 本人の写メNoteに同じ文章があるか。一覧（管理）は題名だけなので、本文が出るお店の公開ページ「セラピスト写メNote」で見る */
+async function noteHas(page, castId, text) {
+  await page.goto(`https://estama.jp/shop/52057/bloglist/?cast_id=${encodeURIComponent(castId)}`, { waitUntil: "load" }); await page.waitForTimeout(2500);
   const page_ = norm(await page.evaluate(() => document.body.innerText));
   return noteMarks(text).some((m) => page_.includes(m));
 }
 
 async function postOne(page, d) {
-  await proxyLogin(page, d.disp);
-  if (await noteHas(page, d.text)) return { ok: true, already: true };
+  const castId = await proxyLogin(page, d.disp);
+  if (await noteHas(page, castId, d.text)) return { ok: true, already: true };
+  // 1日の投稿は10回まで。残りがなければ、その人は次の日に回す
+  await page.goto("https://estama.jp/tamathera/diary/", { waitUntil: "load" }); await page.waitForTimeout(2000);
+  const left = Number((((await page.evaluate(() => document.body.innerText)).match(/本日残り\s*(\d+)\s*回/) || [])[1]));
+  if (left === 0) { const e = new Error("今日の写メNoteの投稿回数（10回）を使い切っています"); e.skip = true; throw e; }
   await page.goto("https://estama.jp/tamathera/diary/post/", { waitUntil: "load" }); await page.waitForTimeout(2500);
   const who = await page.evaluate(() => (document.body.innerText.match(/【([^】]+)】さんにログイン中/) || [])[1] || null);
   if (who !== d.disp) throw new Error(`投稿画面が「${d.disp}」ではありません（${who || "不明"}）`);
@@ -84,7 +92,16 @@ async function postOne(page, d) {
     const bufs = [];
     for (const [i, u] of d.images.slice(0, 3).entries()) { const b = await imageAsJpeg(page, u); if (!b) throw new Error("02 の写真を読めませんでした"); bufs.push({ name: `diary-${d.id}-${i + 1}.jpg`, mimeType: "image/jpeg", buffer: b }); }
     await page.locator("#diary-photo-files").setInputFiles(bufs);
-    await page.waitForTimeout(3000 + 1500 * bufs.length);
+    await page.waitForTimeout(2500);
+    // 写真ごとに切り抜きの画面（「端末から選ぶ」）が開くので、そのまま「追加する」
+    for (let i = 0; i < 6; i++) {
+      const modal = page.locator("#photo-crop-modal");
+      if (!(await modal.count()) || !(await modal.isVisible())) break;
+      const add = modal.locator("button", { hasText: "追加する" });
+      if (!(await add.count())) throw new Error("写真の「追加する」が見つかりません");
+      await add.first().click(); await page.waitForTimeout(2500);
+    }
+    if (await page.locator("#photo-crop-modal").isVisible().catch(() => false)) throw new Error("写真の切り抜き画面が閉じません");
   }
   const now = form.locator("input[type=radio][name=schedule_mode][value='now']");
   if ((await now.count()) && !(await now.isChecked())) { const l = now.locator("xpath=ancestor::label[1]"); if (await l.count()) await l.click(); else await now.check({ force: true }); }
@@ -99,7 +116,7 @@ async function postOne(page, d) {
   } finally { page.off("dialog", onDialog); }
   const err = await page.evaluate(() => [...document.querySelectorAll(".vali_error, .all_vali li, .error, .alert-danger, .text-danger")].filter((e) => e.offsetParent !== null).map((e) => e.textContent.trim()).filter(Boolean).join(" / "));
   if (err) throw new Error(`エステ魂が受け付けませんでした：${err.slice(0, 120)}`);
-  return { ok: await noteHas(page, d.text), already: false, dialogs: seen };
+  return { ok: await noteHas(page, castId, d.text), already: false, dialogs: seen };
 }
 
 async function main() {
@@ -133,7 +150,10 @@ async function main() {
         const r = await postOne(page, d);
         if (r.ok) { state.posted.push(d.id); save(); log(`エステ魂 写メNote：${r.already ? "同じ文章がすでにあるため記録だけしました" : "転載し、写メNoteで確認しました"}：${label}（写真 ${Math.min(3, d.images.length)}枚）`); }
         else log(`エステ魂 写メNote：投稿の操作はしましたが、写メNoteで確認できません（次の回で確かめます）：${label}${r.dialogs && r.dialogs.length ? "［" + r.dialogs.join(" / ") + "］" : ""}`);
-      } catch (e) { log(`エステ魂 写メNote：止まりました（${label}：${e.message}）`); process.exitCode = 1; break; }
+      } catch (e) {
+        if (e.skip) { log(`エステ魂 写メNote：${label}は次の日に回します（${e.message}）`); continue; }
+        log(`エステ魂 写メNote：止まりました（${label}：${e.message}）`); process.exitCode = 1; break;
+      }
     }
   } finally { save(); try { unlinkSync(LOCK); } catch {} await page.close().catch(() => {}); await b.close().catch(() => {}); }
 }
