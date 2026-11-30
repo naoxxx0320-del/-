@@ -8,7 +8,7 @@ export const metadata = pageMetadata("links");
 
 /* 相互リンク（バナー）は data/banners.json で管理（トップページと共通）。
    追加するときは banners.json の items に1件足すだけ。 */
-const LINKS = banners.items.map((b) => ({ href: b.href, banner: b.src, w: b.w, h: b.h, label: b.label, alt: b.alt, wide: b.wide, group: b.group }));
+const LINKS = banners.items.map((b) => ({ href: b.href, banner: b.src, w: b.w, h: b.h, label: b.label, alt: b.alt, wide: b.wide, group: b.group, rel: b.rel, title: b.title }));
 
 // お客様向けと求人向けを分けて表示（group 未設定は「その他」）
 const GROUPS = [
@@ -46,7 +46,7 @@ export default function Links() {
               <ul className="links-list">
                 {LINKS.filter((l) => (l.group || "other") === g.key).map((l, i) => (
                   <li className={`link-item${l.wide ? " wide" : ""}`} key={i}>
-                    <a href={l.href} target="_blank" rel="noopener noreferrer">
+                    <a href={l.href} target="_blank" rel={l.rel || "noopener noreferrer"} title={l.title}>
                       {l.banner && (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
