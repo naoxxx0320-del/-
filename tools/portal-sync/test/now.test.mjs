@@ -32,11 +32,12 @@ test("リラクシィ店舗の本日の出勤：早い順・1人1行", () => {
   assert.equal(dailyText("2026-12-02", []), null);
 });
 
-test("リラクシィ店舗の本日の出勤：10時以降・最後の退勤より前・1日1回", () => {
+test("リラクシィ店舗の本日の出勤：10時以降・最後の退勤の2時間前まで・1日1回", () => {
   const shifts = [{ name: "さら", start: 720, end: 1110 }];
   assert.equal(due({ nowMin: 9 * 60 + 59, shifts, done: false }), false);
   assert.equal(due({ nowMin: 10 * 60 + 7, shifts, done: false }), true);
   assert.equal(due({ nowMin: 10 * 60 + 7, shifts, done: true }), false);
-  assert.equal(due({ nowMin: 1110, shifts, done: false }), false);
+  assert.equal(due({ nowMin: 1110 - 120, shifts, done: false }), true);
+  assert.equal(due({ nowMin: 1110 - 119, shifts, done: false }), false);
   assert.equal(due({ nowMin: 700, shifts: [], done: false }), false);
 });
