@@ -62,15 +62,15 @@ async function main() {
     if (cmd === "plan") { console.log(`${head} … 「◎今すぐご案内可」で表示できます`); return; }
     if (before <= 0) { log(`${head} … 今日の回数を使い切っています`); return; }
     if (!plan.some((r) => r.phase === "now")) { log(`${head} … エステ魂の出勤表に、今出勤中の人が見当たりません。押しません`); return; }
+    // STEP1：セラピストごとの状況を選ぶ。STEP2：表の下の「◎今すぐご案内可」で表示 を押すと、選んだ状況もいっしょに送られる（1回使う）。
+    // 「ご案内状況を保存する」は回数を使い切ったときだけ出るボタンなので使わない（2026-12-01 画面の作りを確認）。
     for (const r of plan) if (r.want && r.value !== r.want) await page.locator(`select[name='${r.sel}']`).selectOption(r.want);
-    const save = page.locator("a.send-shop_wait_save").first();
-    if (!(await save.count())) throw new Error("「ご案内状況を保存する」が見つかりません");
-    const sres = page.waitForResponse((x) => x.request().method() === "POST" && /estama\.jp/.test(x.url()), { timeout: 20000 }).catch(() => null);
-    await save.click(); await sres; await page.waitForTimeout(2500);
-    const btn = page.locator("a.send-shop_wait_status[data-type='1']").first();
-    if (!(await btn.count())) throw new Error("「◎今すぐご案内可で表示」が見つかりません");
-    const bres = page.waitForResponse((x) => x.request().method() === "POST" && /estama\.jp/.test(x.url()), { timeout: 20000 }).catch(() => null);
-    await btn.click(); await bres; await page.waitForTimeout(3000);
+    const btn = page.locator("#ShopWaitSettingForm a.send-shop_wait_status[data-type='1']").first();
+    if (!(await btn.count()) || !(await btn.isVisible())) throw new Error("表の下の「◎今すぐご案内可」で表示 が見つかりません。押さずに止めました");
+    const bres = page.waitForResponse((x) => x.request().method() === "POST" && /\/admin\/go_now\/post_shop_wait\//.test(x.url()), { timeout: 20000 }).catch(() => null);
+    await btn.click(); const resp = await bres; await page.waitForTimeout(3000);
+    const answer = resp ? await resp.json().catch(() => null) : null;
+    if (answer && answer[0] !== "OK") seen.push(`エステ魂の返事：${answer[0]}${answer.text ? " " + answer.text : ""}`);
     await page.reload({ waitUntil: "load" }); await page.waitForTimeout(2500);
     const after = await remain();
     const ok = Number.isFinite(after) && after < before;
