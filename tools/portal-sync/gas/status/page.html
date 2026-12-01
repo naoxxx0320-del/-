@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #24211c; --sub: #6f685c; --line: #e6e0d4;
+    --gold: #a8844a; --green: #2f8f5b; --red: #c0392b; --yellow: #b7791f; --grey: #9b968c;
+    --red-bg: #fbecea; --yellow-bg: #fdf4e3; --green-bg: #e9f5ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17150f; --card: #221f18; --ink: #f1ece2; --sub: #b3aa99; --line: #3a352a;
+      --gold: #d4b27a; --green: #5cc08a; --red: #ef7a6c; --yellow: #e5b25d; --grey: #827c70;
+      --red-bg: #3a2220; --yellow-bg: #3a3020; --green-bg: #1f3328;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .04em; }
+  h1 small { display: block; font-size: 11px; color: var(--gold); letter-spacing: .18em; font-weight: 600; }
+  .upd { text-align: right; font-size: 12px; color: var(--sub); }
+  .upd b { color: var(--ink); font-weight: 600; }
+  button { font: inherit; font-size: 13px; border: 1px solid var(--gold); color: var(--gold); background: transparent; border-radius: 999px; padding: 4px 14px; margin-top: 4px; cursor: pointer; }
+  h2 { font-size: 13px; color: var(--sub); letter-spacing: .08em; margin: 22px 0 8px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .banner { border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; font-weight: 600; }
+  .banner.red { background: var(--red-bg); color: var(--red); }
+  .banner.yellow { background: var(--yellow-bg); color: var(--yellow); }
+  .banner.green { background: var(--green-bg); color: var(--green); }
+  .att { list-style: none; margin: 0; padding: 0; }
+  .att li { display: flex; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .att li:first-child { border-top: 0; }
+  .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; margin-top: 7px; background: var(--grey); }
+  .dot.red { background: var(--red); } .dot.yellow { background: var(--yellow); } .dot.green { background: var(--green); }
+  .mac { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .mac div { background: var(--card); padding: 10px 14px; }
+  .mac span { display: block; font-size: 12px; color: var(--sub); }
+  .mac b { font-size: 16px; }
+  .feat { margin-bottom: 8px; }
+  .feat summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; padding: 12px 14px; cursor: pointer; }
+  .feat summary::-webkit-details-marker { display: none; }
+  .feat .t { font-weight: 600; }
+  .feat .n { font-size: 13px; color: var(--sub); white-space: nowrap; }
+  .feat .last { grid-column: 2 / 4; font-size: 13px; color: var(--sub); overflow-wrap: anywhere; }
+  .feat.red .last { color: var(--red); }
+  .feat ol { list-style: none; margin: 0; padding: 4px 14px 12px 34px; border-top: 1px solid var(--line); }
+  .feat ol li { font-size: 13px; padding: 6px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+  .feat ol li:last-child { border-bottom: 0; }
+  .feat ol li time { color: var(--gold); font-variant-numeric: tabular-nums; margin-right: 8px; }
+  .feat ol li.bad { color: var(--red); }
+  .empty { padding: 24px; text-align: center; color: var(--sub); }
+  footer { margin-top: 28px; font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><small>AROMA DIAMOND</small>自動化の状況</h1>
+    <div class="upd"><div id="upd">－</div><button type="button" onclick="location.reload()">最新にする</button></div>
+  </header>
+  <div id="app"></div>
+  <footer>Mac が毎時の自動実行のたびに送った内容です。営業日は朝6時に切り替わります。お客様の情報は載せていません。</footer>
+</div>
+<script type="application/json" id="data"><?!= data ?></script>
+<script>
+(function () {
+  var S = null;
+  try { S = JSON.parse(document.getElementById("data").textContent); } catch (e) {}
+  var app = document.getElementById("app");
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function hm(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
+  function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "たった今" : m < 60 ? m + "分前" : Math.floor(m / 60) + "時間" + (m % 60 ? (m % 60) + "分" : "") + "前"; }
+  if (!S) { app.appendChild(el("div", "card empty", "まだ Mac から届いていません。次の自動実行（毎時7分ごろ）のあとに開き直してください。")); return; }
+
+  var upd = document.getElementById("upd");
+  upd.textContent = "";
+  upd.appendChild(el("b", null, hm(S.generatedAt) + " 更新"));
+  upd.appendChild(document.createTextNode("（" + ago(S.generatedAt) + "）"));
+
+  // いちばん上：全体の様子
+  var stale = Date.now() - S.generatedAt > 80 * 60000;
+  var reds = (S.attention || []).filter(function (a) { return a.level === "red"; }).length;
+  var yellows = (S.attention || []).length - reds;
+  var top = stale ? ["red", "Mac から " + ago(S.generatedAt) + "以降、届いていません。Mac がスリープしていないか・電源につながっているか確かめてください"]
+    : reds ? ["red", "止まっているものが " + reds + "件あります"]
+    : yellows ? ["yellow", "確認してほしいものが " + yellows + "件あります"]
+    : ["green", "すべて順調に動いています"];
+  app.appendChild(el("div", "banner " + top[0], top[1]));
+
+  if ((S.attention || []).length) {
+    app.appendChild(el("h2", null, "要確認"));
+    var ul = el("ul", "att card");
+    S.attention.forEach(function (a) { var li = el("li"); li.appendChild(el("span", "dot " + a.level)); li.appendChild(el("span", null, a.text)); ul.appendChild(li); });
+    app.appendChild(ul);
+  }
+
+  app.appendChild(el("h2", null, "Mac と作業用ブラウザ（" + S.bizDate + "）"));
+  var mac = el("div", "mac");
+  function cell(label, value) { var d = el("div"); d.appendChild(el("span", null, label)); d.appendChild(el("b", null, value)); mac.appendChild(d); }
+  cell("作業用ブラウザ", S.mac.browserOk === false ? "✕ 開いていない" : S.mac.browserOk ? "● 開いている" : "－");
+  cell("今日の自動実行", S.mac.runsToday + "回（終わった " + S.mac.finishedToday + "回）");
+  cell("最後に始まった", S.mac.lastRunAt ? hm(S.mac.lastRunAt) : "－");
+  cell("最後に終わった", S.mac.lastEndAt ? hm(S.mac.lastEndAt) : "－");
+  app.appendChild(mac);
+
+  app.appendChild(el("h2", null, "今日の結果（押すと記録が開きます）"));
+  (S.features || []).forEach(function (f) {
+    var d = el("details", "feat card " + f.level);
+    var s = el("summary");
+    s.appendChild(el("span", "dot " + f.level));
+    s.appendChild(el("span", "t", f.title));
+    s.appendChild(el("span", "n", "今日 " + f.done + "件" + (f.stopped ? "・止まった " + f.stopped : "")));
+    s.appendChild(el("span", "last", f.latest ? hm(f.latest.t) + "　" + f.latest.text : "今日はまだ記録がありません"));
+    d.appendChild(s);
+    if ((f.items || []).length) {
+      var ol = el("ol");
+      f.items.forEach(function (it) { var li = el("li", it.bad ? "bad" : null); li.appendChild(el("time", null, hm(it.t))); li.appendChild(document.createTextNode(it.text)); ol.appendChild(li); });
+      d.appendChild(ol);
+    }
+    app.appendChild(d);
+  });
+})();
+</script>
+</body>
+</html>

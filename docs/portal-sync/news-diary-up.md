@@ -132,3 +132,14 @@
 - オーナーの選択：出勤中は30分ごとに「◎今すぐご案内可」で表示（1日24回・朝6時に戻る）。セラピストごとの状況は、出勤中はいつも「今すぐ」（予約で埋まっていても）。出勤前は「ご予約受付中」、退勤後は「受付終了」。
 - `node src/estama-gonow.mjs plan | run`：毎時7分（auto.mjs の③'''）と毎時37分（launchd の jp.aromadiamond.portal-gonow）。前回から25分たっていなければ使わない。押したあとに残り回数が減ったことを確かめる。
 - launchd の追加：`node src/install-auto.mjs install --only jp.aromadiamond.portal-gonow`（作業用ブラウザを開き直さない）。
+
+## 自動化の状況（管理画面・スマホでも見られる）
+
+- 毎時の自動実行の最後に、Mac が今日の状況（各機能の記録・要確認・Mac と作業用ブラウザの状態）をまとめて Google に送る（`src/status.mjs send`）。
+- 画面は Google Apps Script（`tools/portal-sync/gas/status/` の `Code.gs` と `page.html`）。1つのプロジェクトを2回「ウェブアプリ」として公開する。
+  - 受け取り用：次のユーザーとして実行＝自分、アクセスできるユーザー＝全員。合言葉（スクリプト プロパティ `STATUS_TOKEN`）が合わない送信は受け取らない。この URL を開いても状況は見えない。
+  - 見る用：次のユーザーとして実行＝自分、アクセスできるユーザー＝自分のみ。お店の Google アカウントでログインした本人だけが見られる。スマホのホーム画面に追加して使う。
+- 合言葉は Mac のキーチェーン「portal-status-gas」にだけ置く（`node src/status-setup.mjs token` が作ってクリップボードに入れる。画面・ログ・Git には出さない）。受け取り用の URL は `node src/status-setup.mjs url`（クリップボードから）で `config.local.json` の `statusUrl` に入る。
+- 送る中身：セラピストの名前・時刻・投稿の題名・止まった理由だけ。お客様の情報は記録にも書いておらず、送らない。送る前に URL の ? 以降・メールアドレス・電話番号・長い英数字は消す。
+- Mac の通知は、その日まだ知らせていない「要確認」だけ出す（同じ内容を毎時くり返さない。`out/notify-state.json`）。
+- 画面の上の帯：Mac から80分以上届いていなければ赤（スリープ・電源を確かめる）。止まったものがあれば赤、取り消し候補などは黄。
