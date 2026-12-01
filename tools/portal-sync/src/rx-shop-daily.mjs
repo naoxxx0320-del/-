@@ -2,6 +2,7 @@
 // リラクシィの店舗アカウント（@aromadiamond）で、毎日1回「本日の出勤」を投稿する（オーナーの依頼 2026-12-01）
 //   node src/rx-shop-daily.mjs plan   … 文章を表示するだけ
 //   node src/rx-shop-daily.mjs run    … 投稿する（その日まだ出していなくて、10時を過ぎていて、出勤がある日だけ）
+// 退勤まで2時間を切ったら、その日は出さない（もうご案内できる時間が少ないため）。
 // 文章は出勤表どおり（名前と時間）。写真は本日出勤のうち、出勤の早い人の写真（規約に合うと目視で選んだものだけ）。
 // 記録：out/rx-shop-daily-state.json、out/rx-shop-daily-log.txt
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from "node:fs";
@@ -28,11 +29,11 @@ export function dailyText(today, shifts) {
   return [`【本日の出勤】${dayLabel(today)}`, "", ...lines, "", "ご予約お待ちしております🌸"].join("\n");
 }
 
-/** 出すかどうか：10時を過ぎていて、最後の人の退勤より前で、出勤があって、今日まだ出していない */
+/** 出すかどうか：10時を過ぎていて、最後の人の退勤まで2時間以上あって、出勤があって、今日まだ出していない */
 export function due({ nowMin, shifts, done }) {
   if (done) return false;
   const ends = shifts.filter((s) => s.end != null).map((s) => s.end);
-  return nowMin >= FROM_MIN && ends.length > 0 && nowMin < Math.max(...ends);
+  return nowMin >= FROM_MIN && ends.length > 0 && nowMin <= Math.max(...ends) - 120;
 }
 
 async function main() {
