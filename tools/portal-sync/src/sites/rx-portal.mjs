@@ -42,7 +42,8 @@ async function setOne(page, c) {
   const status = page.locator(`select[aria-label='${c.name} ${c.date}のステータス']`);
   if ((await status.count()) !== 1) throw new Error(`${c.name} ${c.date} の欄が見つかりません`);
   const td = status.locator("xpath=ancestor::td[1]");
-  if (c.type === "rest") { await status.selectOption("off"); await pause(page, 1800); return; }
+  // 休みにする・出勤の取り消し（オーナーが個別に承認したもの）は、どちらも「休み」にする（リラクシィは出勤なし＝休み、の決まり）
+  if (c.type === "rest" || c.type === "remove") { await status.selectOption("off"); await pause(page, 1800); return; }
   if ((await status.inputValue()) !== "working") { await status.selectOption("working"); await pause(page, 2000); }
   const s = String(toMin(c.want.start)), e = String(toMin(c.want.end));
   const st = td.locator("select[aria-label='出勤時間']"), en = td.locator("select[aria-label='退勤時間']");
@@ -68,7 +69,7 @@ export async function applyChanges(page, changes, todayIso, log = () => {}) {
   const after = await readCurrent(page);
   const results = changes.map((c) => {
     const cell = (after.people.find((p) => p.name === c.name) || { cells: [] }).cells.find((x) => x.date === c.date);
-    const ok = !!cell && (c.type === "rest" ? cell.off : c.want.work ? cell.work && cell.start === c.want.start && cell.end === c.want.end : !cell.work);
+    const ok = !!cell && (c.type === "rest" || c.type === "remove" ? cell.off : c.want.work ? cell.work && cell.start === c.want.start && cell.end === c.want.end : !cell.work);
     return { no: c.no, date: c.date, name: c.name, after: c.after, ok, now: !cell ? "読めない" : cell.work ? `${cell.start}-${cell.end}` : cell.off ? "休み" : "未設定" };
   });
   return { saved: true, results };

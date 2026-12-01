@@ -5,8 +5,9 @@
 // 入れ方：セルを押す → 小窓 .sch-popup の select[name=start_time] / [name=end_time] → 「決定する」(.js-deside)
 //   → 表の上の「保存する」(#js-allSend。「…の週の出勤情報を保存します。よろしいですか？」の確認が出る)。
 // 守ること：
-//  ・いまは「出勤を入れる」だけに対応。登録済みの出勤の変更・解除は止まって知らせる
-//    （解除は受付（予約）と結びつくことがあるため。必要になったら、確かめてから追加する）。
+//  ・「出勤を入れる」と「出勤の取り消し」（オーナーが番号で個別に承認したものだけ）に対応。時間の変更は止まって知らせる。
+//  ・取り消しは小窓の「解除する」(.js-cancel)。エステラブが受付（予約）の有無を確かめ、なければ「解除しますか？」と聞く。
+//    受付があるときは別の確認文（「確定登録されている受付情報が確認できました」）になるので、それは断って止める（2026-12-01 確認）。
 //  ・確認画面は「出勤情報を保存します」だけ承認し、それ以外は断って止める。
 //  ・入力欄が見つからないときは推測で書かず止める／出勤以外は触らない（同じ画面の受付・顧客の登録には触らない）。
 import { toValue, fromValue, dayOffset } from "./eslove.mjs";
@@ -72,12 +73,17 @@ export async function readCurrent(page, todayIso) {
   return { dates, people };
 }
 
-/** 出勤を入れて保存し、読み直して確かめる（いまは「出勤を入れる」だけに対応） */
+/** 出勤を入れる・取り消す（取り消しは個別に承認したものだけ）。最後に読み直して確かめる */
 export async function applyChanges(page, changes, todayIso, log = () => {}) {
   if (!changes.length) return { saved: false, results: [] };
   for (const c of changes) {
-    if (c.type !== "add") throw new Error(`エステラブの「時間の変更・取り消し」はまだ対応していません（${c.date} ${c.name}）。何も書き込まずに止めました`);
+    if (c.type !== "add" && c.type !== "remove") throw new Error(`エステラブの「時間の変更」はまだ対応していません（${c.date} ${c.name}）。何も書き込まずに止めました`);
   }
+  const removes = changes.filter((c) => c.type === "remove");
+  for (const c of removes) await removeOne(page, c, todayIso, log);
+  const adds = changes.filter((c) => c.type === "add");
+  if (!adds.length) return verify(page, changes, todayIso);
+  changes = adds;
   await openWeek(page, todayIso);
   const dialogs = [];
   const onDialog = async (d) => {
@@ -130,6 +136,40 @@ export async function applyChanges(page, changes, todayIso, log = () => {}) {
   } finally {
     page.off("dialog", onDialog);
   }
+  return verify(page, [...removes, ...changes], todayIso);
+}
+
+/** 出勤を1件解除する（小窓の「解除する」→「解除しますか？」だけ承認。予約がある旨の確認は断って止める） */
+async function removeOne(page, c, todayIso, log) {
+  await openWeek(page, todayIso);
+  const cell = page.locator(`#indexForm td.js-popupOpen[data-id="${c.id}"][data-date="${compact(c.date)}"]`);
+  if ((await cell.count()) !== 1) throw new Error(`取り消すセルが見つかりません（${c.date} ${c.name}）。何もせずに止めました`);
+  if (!(await cell.getAttribute("data-deleteurl"))) throw new Error(`出勤が登録されていません（${c.date} ${c.name}）。何もせずに止めました`);
+  await cell.click();
+  const pop = page.locator(".sch-popup");
+  const body = pop.locator(`.sch-popup__content:has(input[name=therapist_id][value="${c.id}"]):has(input[name=day][value="${compact(c.date)}"])`);
+  await body.waitFor({ state: "attached", timeout: 15000 });
+  await pause(page, 800);
+  const who = ((await pop.locator(".sch-popup__name").textContent()) || "").trim();
+  if (who !== c.name) throw new Error(`小窓の名前が「${who}」です（${c.name} ではない）。何もせずに止めました`);
+  const cancel = pop.locator(".js-cancel");
+  if ((await cancel.count()) !== 1 || !(await cancel.isVisible())) throw new Error(`「解除する」が見つかりません（${c.date} ${c.name}）。何もせずに止めました`);
+  const dialogs = [];
+  const onDialog = async (d) => { dialogs.push(d.message()); try { if (d.message().trim() === "解除しますか？") await d.accept(); else await d.dismiss(); } catch {} };
+  page.on("dialog", onDialog);
+  try {
+    const done = page.waitForResponse((r) => r.request().method() === "GET" && /\/therapist_schedule\/weekly\/delete\//.test(r.url()), { timeout: 20000 }).catch(() => null);
+    await cancel.click();
+    const res = await done;
+    await pause(page, 2500);
+    const bad = dialogs.filter((m) => m.trim() !== "解除しますか？");
+    if (bad.length) throw new Error(`予約（受付）が入っている日のため、解除しませんでした（${c.date} ${c.name}）。エステラブの画面で確認してください`);
+    if (!res) throw new Error(`解除の応答がありませんでした（${c.date} ${c.name}）。エステラブの画面で確認してください`);
+    log(`解除：${c.date} ${c.name}`);
+  } finally { page.off("dialog", onDialog); }
+}
+
+async function verify(page, changes, todayIso) {
   const after = await readCurrent(page, todayIso);
   const results = changes.map((c) => {
     const p = after.people.find((x) => x.id === c.id);
