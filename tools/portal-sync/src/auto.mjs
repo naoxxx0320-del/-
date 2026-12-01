@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // 自動実行（Mac の launchd から1時間ごとに呼ばれる）。作業用ブラウザ（src/browser.mjs）が開いている前提。
+// 最後に管理画面（Google。src/status.mjs）へ今日の状況を送る。
 // 順番：⓪ログインの確認（切れていればキーチェーンの ID・パスワードで入り直す）①出勤の反映（出勤を入れる・時間を変えるだけ。取り消しはしない）②写メ日記の転載（駅ちか・リラクシィ）③空き時間の告知・ニュース ④上位表示
 // どれかで止まっても次へ進む。ログインが切れているなど、オーナーの対応が必要なときは Mac の通知で知らせる。
 // エステ魂：オーナーがエステ魂に電話で確認（2026-11-28）。ニュース・セラピストアピール・集客ワンクリックアピールの自動化は問題ない。
@@ -8,9 +9,10 @@
 //   node src/auto.mjs          … すべて
 //   node src/auto.mjs --dry    … 何も書き込まず、各段階の予定だけ表示
 import { spawnSync } from "node:child_process";
-import { readFileSync, mkdirSync, appendFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { newProblems, bizDay } from "./status.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(HERE, "out");
@@ -105,7 +107,20 @@ async function main() {
   if (problems.length) {
     const uniq = [...new Set(problems)];
     log(`要確認：${uniq.join("／")}`);
-    if (!DRY) notify(uniq.slice(0, 3).join("／"));
+    // Mac の通知は、今日まだ知らせていないものだけ（同じ内容を毎時くり返さない）。全部は管理画面で見られる
+    if (!DRY) {
+      const file = join(OUT, "notify-state.json");
+      let st = {}; try { st = JSON.parse(readFileSync(file, "utf8")); } catch {}
+      const fresh = newProblems(uniq, st, bizDay(Date.now()).date);
+      writeFileSync(file, JSON.stringify(st));
+      if (fresh.length) notify(fresh.slice(0, 3).join("／"));
+    }
   } else log("すべて終わりました");
+  // ⑥ 管理画面（Google）に今日の状況を送る（スマホでも見られる。送り先が未設定なら何もしない）
+  if (!DRY) {
+    const st = run(["src/status.mjs", "send"], { timeoutMs: 90e3 });
+    const line = st.out.split("\n").filter(Boolean).pop() || "管理画面：（結果なし）";
+    if (!/^管理画面：送りました/.test(line)) log(line);
+  }
 }
 main().catch((e) => { log("自動実行：止まりました：" + e.message); notify("自動実行が止まりました：" + e.message); process.exitCode = 1; });
