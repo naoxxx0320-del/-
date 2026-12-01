@@ -27,11 +27,13 @@ export const FEATURES = [
   { key: "boost", title: "上位表示・アピール", file: "boost-log.txt" },
   { key: "soku", title: "即セラ（エステ魂）", file: "estama-soku-log.txt" },
   { key: "gonow", title: "ご案内状況（エステ魂）", file: "estama-gonow-log.txt" },
+  { key: "now", title: "今すぐの欄（エステラブ・駅ちか）", file: "now-status-log.txt" },
+  { key: "rxshop", title: "リラクシィ店舗の本日の出勤", file: "rx-shop-daily-log.txt" },
   { key: "site", title: "お店のサイトの更新", file: "auto-log.txt", filter: /^サイトの組み立て直し/ },
   { key: "report", title: "週のレポート", file: "auto-log.txt", filter: /レポート/ },
 ];
 const BAD = /止まりました|失敗|一致しなかった|できません|読めません|見つかりません|確認できません/;
-const DONE = /投稿し、|転載し、|押しました|アピールしました|オンにしました|呼びかけを更新しました|で表示しました|すべて反映|呼び出しました|作りました|ログインし直しました/;
+const DONE = /登録しました|設定しました|投稿し、|転載し、|押しました|アピールしました|オンにしました|呼びかけを更新しました|で表示しました|すべて反映|呼び出しました|作りました|ログインし直しました/;
 const MAX_ITEMS = 20, MAX_TEXT = 160;
 
 /** 営業日（朝6時から）の始まりの時刻（ミリ秒）と日付 */

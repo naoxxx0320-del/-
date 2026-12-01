@@ -65,6 +65,10 @@ async function main() {
   const rx = run(["src/rx-post.mjs", DRY ? "plan" : "run"]);
   log(`リラクシィ：${rx.out.split("\n").filter(Boolean).slice(-2).join(" / ")}`);
   if (!rx.ok) { problems.push("リラクシィへの転載で止まりました"); if (/ログインしていません/.test(rx.out)) problems.push("リラクシィに店舗アカウントでログインしてください"); }
+  // ②-店舗 リラクシィの店舗アカウントで「本日の出勤」（1日1回・10時以降）
+  const rs = run(["src/rx-shop-daily.mjs", DRY ? "plan" : "run"]);
+  log(rs.out.split("\n").filter(Boolean).slice(-1)[0] || "リラクシィ 店舗の本日の出勤：（結果なし）");
+  if (!rs.ok) problems.push("リラクシィ店舗アカウントの本日の出勤で止まりました");
   // ②'' 写メ日記の転載（エステ魂の写メNote：魂セラピストの本人として）
   const en = run(["src/estama-note.mjs", DRY ? "plan" : "run"]);
   log(`写メNote：${en.out.split("\n").filter(Boolean).slice(-2).join(" / ")}`);
@@ -81,6 +85,10 @@ async function main() {
   const gn = run(["src/estama-gonow.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
   log(gn.out.split("\n").filter(Boolean).slice(-1)[0] || "ご案内状況：（結果なし）");
   if (!gn.ok) problems.push("エステ魂のご案内状況で止まりました");
+  // ③-今すぐ 今すぐの欄（エステラブ「今スグご案内」60分・駅ちか「即ヒメ」45分。出勤中で今すぐ60分以上空いている人）
+  const ns = run(["src/now-status.mjs", DRY ? "plan" : "run"], { timeoutMs: 8 * 60e3 });
+  for (const l of ns.out.split("\n").filter((x) => /^(エステラブ|駅ちか|今すぐの欄)/.test(x)).slice(-4)) log(l);
+  if (!ns.ok) problems.push("今すぐの欄（エステラブ・駅ちか）で止まりました");
   // ③' ニュース
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);
