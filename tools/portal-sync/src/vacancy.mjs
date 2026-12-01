@@ -2,7 +2,8 @@
 // 空き時間の告知（オーナーの選択：1日3回 11時・15時・19時、60分以上の空き）
 //   node src/vacancy.mjs plan        … 今の空きと、告知する文章を表示するだけ
 //   node src/vacancy.mjs run [--now] … 告知の時刻が来ていれば出す（--now は時刻を待たずに今の空きを出す）
-// 出す先：駅ちか・エステラブ・全国メンズエステランキング（ニュース）、リラクシィ（本人のアカウント）
+// 出す先：駅ちか・エステラブ・全国メンズエステランキング（ニュース）、エステ魂（リアルタイム集客）、リラクシィ（本人のアカウント）
+// エステ魂のリアルタイム集客：オーナーの依頼・エステ魂に電話で確認済み（2026-12-01）。止めるときは config.local.json の auto.estamaRealtime を false に。
 // 空き＝本日の出勤（出勤表シート）−予約（予約管理の公開の空き状況。担当者・時間帯だけで、お客様の情報は含まない）。
 //   空き状況を読めないときは告知しない（読めない＝空き、とはしない）。
 // 投稿の回数は、各サイトのニュースの1日の件数（out/news-state.json）に数える。
@@ -15,6 +16,7 @@ import { collectShifts, bizToday } from "./shifts.mjs";
 import { fitPost, allowedFor } from "./news/compose.mjs";
 import { freeWindows, dueSlot, vacancyPost, rxVacancyText } from "./news/vacancy.mjs";
 import { photoFile, padded } from "./news/photos.mjs";
+import { realtimeText, postEstamaRealtime } from "./estama-realtime.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(HERE, "..", "..");
@@ -75,6 +77,7 @@ async function main() {
     console.log(`空き時間（${today}、今 ${Math.floor(nowMin / 60)}:${String(nowMin % 60).padStart(2, "0")}）：${windows.length ? windows.map((w) => `${w.name} ${w.start / 60 | 0}:${String(w.start % 60).padStart(2, "0")}〜`).join("・") : "なし"}`);
     console.log(`次の告知：${slot == null ? "今日はもうなし／まだ" : `${slot / 60 | 0}時の回（今出せる）`}`);
     if (post) console.log(`\n■ 掲載サイト\n  題名：${post.title}\n${post.body.split("\n").map((l) => "    " + l).join("\n")}`);
+    if (post && (config.auto || {}).estamaRealtime !== false) { const rt = realtimeText(post); console.log(`\n■ エステ魂 リアルタイム集客\n  題名：${rt.title}\n${rt.body.split("\n").map((l) => "    " + l).join("\n")}`); }
     for (const [name, ws] of Object.entries(byName)) console.log(`\n■ リラクシィ ${name}${accounts[name] ? `（@${accounts[name]}）` : "（アカウントなし・出さない）"}\n${rxVacancyText({ windows: ws, hayawari }).split("\n").map((l) => "    " + l).join("\n")}`);
     return;
   }
@@ -110,6 +113,19 @@ async function main() {
         save(NEWS_STATE, ns);
         log(`空き時間の告知 ${NAMES[site]}：投稿し、一覧で確認しました：${p.title}［${meta.image || "写真なし"}］`);
       } catch (e) { log(`空き時間の告知 ${NAMES[site]}：止まりました（${e.message}）`); process.exitCode = 1; }
+    }
+    // エステ魂 リアルタイム集客（お店のトップ・一覧にその日だけ表示。登録者に通知される）
+    if ((config.auto || {}).estamaRealtime !== false) {
+      const rt = realtimeText(post);
+      const chk = allowedFor("estama", rt);
+      if (!chk.ok) log(`空き時間の告知 エステ魂 リアルタイム集客：出しません（${chk.reason}）`);
+      else {
+        try {
+          const r = await postEstamaRealtime(page, rt);
+          log(`空き時間の告知 エステ魂 リアルタイム集客：${r.already ? "同じ題名がすでに表示中です" : r.ok ? "投稿し、表示中のメッセージで確認しました" : "投稿の操作はしましたが、表示中のメッセージで確認できません"}：${rt.title}`);
+          if (!r.ok) process.exitCode = 1;
+        } catch (e) { log(`空き時間の告知 エステ魂 リアルタイム集客：止まりました（${e.message.split("\n")[0]}）`); process.exitCode = 1; }
+      }
     }
     // リラクシィ：本人のアカウントから
     await page.goto("https://rx-sns.jp/", { waitUntil: "load" }).catch(() => {}); await page.waitForTimeout(2500);
