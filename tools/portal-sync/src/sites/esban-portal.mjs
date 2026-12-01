@@ -81,7 +81,7 @@ export async function applyChanges(page, changes, todayIso, log = () => {}) {
     }
     const s = page.locator("select[name=work_start]"), e = page.locator("select[name=work_end]");
     if ((await s.count()) !== 1 || (await e.count()) !== 1) throw new Error(`入力欄が見つかりません（${c.date} ${c.name}）。保存せずに止めました`);
-    const sv = c.type === "remove" ? "" : toValue(c.want.start), ev = c.type === "remove" ? "" : toValue(c.want.end);
+    const sv = c.type === "remove" ? "_none" : toValue(c.want.start), ev = c.type === "remove" ? "_none" : toValue(c.want.end); // 「- なし -」の値は "_none"
     const opts = await s.evaluate((el) => [...el.options].map((o) => o.value));
     const opte = await e.evaluate((el) => [...el.options].map((o) => o.value));
     if (!opts.includes(sv) || !opte.includes(ev)) throw new Error(c.type === "remove" ? `「- なし -」が選べません（${c.date} ${c.name}）。保存せずに止めました` : `選べない時間です（${c.date} ${c.name} ${c.want.start}-${c.want.end}）。保存せずに止めました`);
