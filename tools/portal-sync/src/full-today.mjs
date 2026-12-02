@@ -8,7 +8,9 @@
 //   node src/full-today.mjs resume さら    … 一時停止を外す
 //   node src/full-today.mjs show           … 今日の印を表示する
 // 営業日は朝6時で切り替わるので、翌1時までの出勤でも0時に外れない。次の営業日には持ち越さない。
+// 満了の印を付け外ししたときは、自社サイトをすぐ組み立て直す（サイトでもその人を「満員」と表示。src/site-refresh.mjs）。
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bizToday } from "./shifts.mjs";
@@ -43,6 +45,11 @@ function main() {
   else if (cmd === "resume") { need(); m.paused = m.paused.filter((n) => n !== name); }
   else if (cmd !== "show") throw new Error("使い方：node src/full-today.mjs add|remove|pause|resume <名前> | show");
   if (cmd !== "show") { mkdirSync(OUT, { recursive: true, mode: 0o700 }); writeFileSync(FILE, JSON.stringify({ date: today, names: m.full, paused: m.paused })); }
+  // 満了の印が変わったら、すぐにサイトを組み立て直す（サイトでその人を「満員」と表示する）
+  if (cmd === "add" || cmd === "remove") {
+    const r = spawnSync(process.execPath, [join(HERE, "src", "site-refresh.mjs")], { cwd: HERE, encoding: "utf8", timeout: 60e3 });
+    console.log((r.stdout || "").trim() || "サイトの組み立て直し：（結果なし）");
+  }
   console.log(`今日の印（${today}）：満了 ${m.full.length ? m.full.join("・") : "なし"}／一時停止 ${m.paused.length ? m.paused.join("・") : "なし"}`);
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

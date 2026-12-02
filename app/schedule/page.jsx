@@ -8,6 +8,7 @@ import StaffCard from "../_components/StaffCard";
 import schedule from "../../data/schedule.json";
 import roster from "../../data/roster.json";
 import { upcomingDays, dayKey, bizTodayKey } from "../_components/scheduleDays";
+import { useNowMs, liveStatus } from "../_components/today";
 
 // 名前 → プロフィール（写真・スペック等は「本日の出勤」シートで一元管理）
 const PROFILE = Object.fromEntries(roster.map((p) => [p.name, p]));
@@ -36,6 +37,7 @@ export default function Schedule() {
   }, []);
   const day = days[active] || { list: [] };
   const isToday = todayKey != null && dayKey(day.date) === todayKey;
+  const nowMs = useNowMs(); // 今日の行は、出勤時間を過ぎた人を「受付終了」、満了の印の人を「満員」に
 
   // 出勤情報の各行に、名前一致でプロフィールを合成（出勤時間・ステータスは行の値を使用）
   const cards = day.list.map((e) => {
@@ -44,7 +46,7 @@ export default function Schedule() {
       ...p,
       name: e.name,
       sched: e.time || p.sched || "",
-      status: e.status || p.status || "",
+      status: liveStatus({ names: [e.name, p.nameFull], time: e.time, status: e.status || p.status || "", dayK: dayKey(day.date), todayK: todayKey, nowMs }),
       schedSub: "",
       absent: undefined,
       // 今日以外の日は「本日出勤」ではなく「出勤予定」

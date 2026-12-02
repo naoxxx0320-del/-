@@ -21,7 +21,7 @@ export function ribbonOf(t) {
 // 空き状況 → 色分けクラス（空きあり=緑 / 残りわずか=橙 / 満員=灰）
 function statusClass(status) {
   const s = String(status || "");
-  if (s.includes("満")) return "full";
+  if (s.includes("満") || s.includes("終了")) return "full";
   if (s.includes("わずか") || s.includes("残")) return "few";
   return "ok";
 }
@@ -101,7 +101,7 @@ export default function StaffCard({ t, href, base = "", sched, status, reserveHr
       {reserveHref &&
         (isFull ? (
           <div className="staff-reserve disabled" aria-disabled="true">
-            満員（予約不可）
+            {String(status).includes("終了") ? "受付終了" : "満員（予約不可）"}
           </div>
         ) : (
           <a className="staff-reserve" href={reserveHref}>
