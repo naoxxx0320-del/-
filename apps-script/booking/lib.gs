@@ -176,8 +176,58 @@ function bizDateOf(epochMs) {
   return d.getUTCFullYear() + "/" + (d.getUTCMonth() + 1) + "/" + d.getUTCDate();
 }
 
+/* ---- 30分ごとの ○✖（空き管理）。管理画面・公開の空き状況・WEB予約で共通 ---- */
+
+/* 出勤[startMin,endMin)（その日0:00基準の分）を step 分の枠に区切った、各枠の開始分。
+   枠の境目は step の倍数（:00・:30）にそろえる。 */
+function shiftSlots(startMin, endMin, step) {
+  var out = [];
+  if (startMin == null || endMin == null || !(step > 0)) return out;
+  for (var m = Math.floor(startMin / step) * step; m < endMin; m += step) out.push(m);
+  return out;
+}
+
+/* 各枠の状態。p: {startMin, endMin, step, busy:[{s,e}]（予約・分）, prepMin, blocked:[枠の開始分], nowMin}
+   st: "bk"＝予約、"prep"＝予約の前後の準備時間、"x"＝手動の✖、"o"＝空き（○）。
+   past: 終わった枠（nowMin 以前に終わる枠。nowMin が無ければ false）。 */
+function slotStates(p) {
+  var step = p.step || 30, prep = p.prepMin || 0, busy = p.busy || [];
+  var blocked = {};
+  (p.blocked || []).forEach(function (m) { blocked[m] = 1; });
+  return shiftSlots(p.startMin, p.endMin, step).map(function (m) {
+    var e = m + step, st = "o";
+    var hit = function (pad) {
+      return busy.some(function (b) { return rangesOverlap(m, e, b.s - pad, b.e + pad); });
+    };
+    if (hit(0)) st = "bk";
+    else if (prep > 0 && hit(prep)) st = "prep";
+    else if (blocked[m]) st = "x";
+    return { min: m, st: st, past: p.nowMin != null && e <= p.nowMin };
+  });
+}
+
+/* 満了：まだ終わっていない枠が1つ以上あり、そのすべてが✖（予約・準備・手動）。 */
+function isFullSlots(states) {
+  var rest = (states || []).filter(function (s) { return !s.past; });
+  return rest.length > 0 && rest.every(function (s) { return s.st !== "o"; });
+}
+
+/* 手動✖の枠（開始分の一覧）を、続いている枠ごとにつないだ区間 [{s,e}]（分）。 */
+function blockRanges(mins, step) {
+  step = step || 30;
+  var list = (mins || []).map(Number).filter(function (x) { return isFinite(x); });
+  list = list.filter(function (x, i) { return list.indexOf(x) === i; }).sort(function (a, b) { return a - b; });
+  var out = [];
+  list.forEach(function (m) {
+    var last = out[out.length - 1];
+    if (last && last.e === m) last.e = m + step;
+    else out.push({ s: m, e: m + step });
+  });
+  return out;
+}
+
 /* 版（Code.gs の CODE_VERSION・Admin.html の APP_VERSION と同じ値。貼り替え漏れの検出用） */
-var LIB_VERSION = "2026-11-18-2";
+var LIB_VERSION = "2026-12-02-1";
 
 // Node テスト用のエクスポート（GASでは typeof module === 'undefined' で無視される）
 if (typeof module !== "undefined" && module.exports) {
@@ -199,5 +249,9 @@ if (typeof module !== "undefined" && module.exports) {
     gridPlacement,
     calcSettle,
     bizDateOf,
+    shiftSlots,
+    slotStates,
+    isFullSlots,
+    blockRanges,
   };
 }

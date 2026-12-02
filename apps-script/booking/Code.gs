@@ -452,6 +452,10 @@ function createBooking(payload) {
     // 重複判定（同一担当者・占有状態）
     var conflict = findConflict(rows, therapistId, startMs, endMs);
     if (conflict) return { ok: false, reason: "その時間は既に予約が入っています。" };
+    // WEB・LINE：管理画面で✖（ご案内不可）にした時間は断る。電話・管理画面からの登録は店の判断なので通す。
+    if ((p.source === SOURCE.WEB || p.source === SOURCE.LINE) && slotBlockedHit_(therapistId, startMs, endMs)) {
+      return { ok: false, reason: "その時間はご案内できません。別の時間をお選びいただくか、お電話でご相談ください。" };
+    }
 
     var asConfirmed = !!p.asConfirmed;
     var now = nowMs_();
@@ -884,18 +888,170 @@ function adminTimetable(dateStr) {
     bookedIds[String(b.therapistId)] = 1;
   });
   var therapists = [];
+  var blocks = readSlotBlocks_(dateStr), prep = prepMin_(), nowMin = minutesFromDate(nowMs_(), dateStr);
   all.forEach(function (t) {
     var sh = readShift_(t.name, dateStr);
     var worksToday = !!sh || bookedIds[String(t.id)];
     if (!worksToday) return; // その日に出勤も予約も無い人は列に出さない
+    var sMin = sh ? minutesFromDate(sh.startMs, dateStr) : null, eMin = sh ? minutesFromDate(sh.endMs, dateStr) : null;
+    // ○✖：予約（と前後の準備時間）は自動で✖、手動の✖はプロパティから。出勤が無い日は枠なし
+    var states = sh ? slotStates({ startMin: sMin, endMin: eMin, step: step, busy: busyMinOf_(allRows, t.id, dateStr), prepMin: prep, blocked: blocks[String(t.id)] || [], nowMin: nowMin }) : [];
     therapists.push({
       id: t.id, name: t.name,
-      shiftStartMin: sh ? minutesFromDate(sh.startMs, dateStr) : null,
-      shiftEndMin: sh ? minutesFromDate(sh.endMs, dateStr) : null,
+      shiftStartMin: sMin,
+      shiftEndMin: eMin,
+      slots: states,
+      full: isFullSlots(states),
+      ended: states.length > 0 && states.every(function (x) { return x.past; }),
     });
   });
 
-  return jsonSafe_({ ok: true, openMin: openMin, closeMin: closeMin, step: step, therapists: therapists, bookings: bookings });
+  return jsonSafe_({ ok: true, openMin: openMin, closeMin: closeMin, step: step, prepMin: prep, nowMin: nowMin, therapists: therapists, bookings: bookings });
+}
+
+/* ===================== ○✖（30分ごとの空き管理） =====================
+   管理画面のタイムテーブルで、担当者ごと・30分ごとに ○（空き）／✖（ご案内不可）を付ける。
+   ・予約の時間と前後の準備時間（スクリプトプロパティ PREP_MIN、既定20分）は自動で✖（台帳から毎回計算する。保存しない）
+   ・手動の✖はスクリプトプロパティ「SLOTX_YYYYMMDD」に {担当者ID:[枠の開始分]} で保存する（予約台帳・出勤シートは変えない）
+     枠の開始分はタイムテーブルの日付の0:00から数える（翌1:00＝1500）。7日より前の日の分は自動で消す。
+   ・手動の✖は公開の空き状況（busy の st:"blocked"）に入る → WEB予約の画面・サイト・Mac の自動化がすべて「空きなし」として扱う
+   ・WEB/LINE の新規予約は手動の✖に重なると断る（電話・管理画面からの登録は店の判断なので通す）
+   ・まだ終わっていない枠がすべて✖ → 「満了」（管理画面に表示し、公開の空き状況の full に名前を入れる → サイトは「満員」） */
+var SLOTX_PREFIX_ = "SLOTX_";
+function prepMin_() {
+  var n = parseInt(cfg_("PREP_MIN", "20"), 10);
+  return isFinite(n) && n >= 0 ? n : 20;
+}
+function slotStep_() {
+  return parseInt(cfg_("GRID_STEP_MIN", "30"), 10) || 30;
+}
+/* その日の手動の✖ {担当者ID:[枠の開始分]}。 */
+function readSlotBlocks_(dateStr) {
+  var k = normDate_(dateStr);
+  if (k === "") return {};
+  var raw = props_().getProperty(SLOTX_PREFIX_ + k);
+  if (!raw) return {};
+  try {
+    var j = JSON.parse(raw);
+    return j && typeof j === "object" ? j : {};
+  } catch (e) {
+    return {};
+  }
+}
+function writeSlotBlocks_(dateStr, obj) {
+  var k = normDate_(dateStr);
+  if (k === "") throw new Error("日付が不正です。");
+  var clean = {};
+  Object.keys(obj || {}).forEach(function (id) {
+    if (obj[id] && obj[id].length) clean[id] = obj[id];
+  });
+  if (Object.keys(clean).length) props_().setProperty(SLOTX_PREFIX_ + k, JSON.stringify(clean));
+  else props_().deleteProperty(SLOTX_PREFIX_ + k);
+  pruneSlotBlocks_();
+}
+/* 7日より前の日の✖を消す（スクリプトプロパティの容量のため）。 */
+function pruneSlotBlocks_() {
+  var P = props_();
+  if (typeof P.getKeys !== "function") return;
+  var limit = normDate_(bizDateOf(nowMs_() - 7 * 86400000));
+  P.getKeys().forEach(function (key) {
+    if (key.indexOf(SLOTX_PREFIX_) !== 0) return;
+    var d = +key.slice(SLOTX_PREFIX_.length);
+    if (d && d < limit) P.deleteProperty(key);
+  });
+}
+/* 担当者の予約（占有状態）を、その日0:00基準の分 [{s,e}] にする。 */
+function busyMinOf_(rows, therapistId, dateStr) {
+  return rows
+    .filter(function (r) {
+      return String(r.therapistId) === String(therapistId) && ACTIVE_STATUSES.indexOf(r.status) >= 0;
+    })
+    .map(function (r) {
+      return { s: minutesFromDate(Number(r.startAt), dateStr), e: minutesFromDate(Number(r.endAt), dateStr) };
+    })
+    .filter(function (b) {
+      return b.s != null && b.e != null;
+    });
+}
+/* [startMs,endMs) が手動の✖に重なるか（その営業日の分を見る）。 */
+function slotBlockedHit_(therapistId, startMs, endMs) {
+  var step = slotStep_(), seen = {};
+  return [bizDateOf(startMs), bizDateOf(endMs - 1)].some(function (d) {
+    if (seen[d]) return false;
+    seen[d] = 1;
+    var base = parseJstDateTime(d, "0:00");
+    return blockRanges(readSlotBlocks_(d)[String(therapistId)] || [], step).some(function (r) {
+      return rangesOverlap(startMs, endMs, base + r.s * 60000, base + r.e * 60000);
+    });
+  });
+}
+/* その日の確定出勤 [{name,startMs,endMs}]（シートを1回だけ読む）。読めなければ []。 */
+function dayShifts_(dateStr) {
+  var S;
+  try {
+    S = schedSheet_();
+  } catch (e) {
+    return [];
+  }
+  var want = normDate_(dateStr), out = [];
+  for (var i = S.hi + 1; i < S.values.length; i++) {
+    var info = shiftRowInfo_(S, S.values[i]);
+    if (info.dateKey === want && info.active && info.name) out.push({ name: info.name, startMs: info.startMs, endMs: info.endMs });
+  }
+  return out;
+}
+/* 公開の空き状況に足すもの：手動の✖の区間（担当者ID・時間だけ）と、満了の人の名前（セラピストの名前だけ。お客様の情報は含まない）。 */
+function slotPublic_(dateStr, rows) {
+  var step = slotStep_(), blocks = readSlotBlocks_(dateStr), base = parseJstDateTime(dateStr, "0:00");
+  var busy = [];
+  Object.keys(blocks).forEach(function (id) {
+    blockRanges(blocks[id], step).forEach(function (r) {
+      busy.push({ th: id, s: base + r.s * 60000, e: base + r.e * 60000, st: "blocked" });
+    });
+  });
+  var full = [];
+  var dir = therapistDirectory_(), prep = prepMin_(), nowMin = minutesFromDate(nowMs_(), dateStr);
+  dayShifts_(dateStr).forEach(function (sh) {
+    var id = String(dir.byName[sh.name] || sh.name);
+    var states = slotStates({
+      startMin: minutesFromDate(sh.startMs, dateStr), endMin: minutesFromDate(sh.endMs, dateStr), step: step,
+      busy: busyMinOf_(rows, id, dateStr), prepMin: prep, blocked: blocks[id] || [], nowMin: nowMin,
+    });
+    if (isFullSlots(states) && full.indexOf(sh.name) < 0) full.push(sh.name);
+  });
+  return { busy: busy, full: full };
+}
+/* 管理画面：○✖を付ける。p: {date:"2026/12/2", therapistId, mins:[枠の開始分], blocked:true(✖)/false(○), wasFull}
+   保存後のその日のタイムテーブルを返す。今日の「満了」が変わったら、サイトをすぐ作り直す（「満員」の表示のため）。 */
+function adminSlotSet(p) {
+  var staff = requireStaff_();
+  p = p || {};
+  var dateStr = String(p.date || ""), id = String(p.therapistId || "");
+  if (normDate_(dateStr) === "" || !id) return { ok: false, reason: "日付または担当者が不正です。" };
+  var step = slotStep_();
+  var mins = (p.mins || []).map(Number).filter(function (m) {
+    return isFinite(m) && m >= 0 && m < 2880 && m % step === 0;
+  });
+  if (!mins.length) return { ok: false, reason: "枠が選ばれていません。" };
+  var ch = withLock_(function () {
+    var all = readSlotBlocks_(dateStr);
+    var before = (all[id] || []).slice(), set = {};
+    before.forEach(function (m) { set[m] = 1; });
+    mins.forEach(function (m) {
+      if (p.blocked) set[m] = 1;
+      else delete set[m];
+    });
+    all[id] = Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+    writeSlotBlocks_(dateStr, all);
+    return { before: before, after: all[id] };
+  });
+  logHistory_("", staff, "SLOT", { date: dateStr, therapistId: id, blocked: ch.before }, { date: dateStr, therapistId: id, blocked: ch.after });
+  var tt = adminTimetable(dateStr);
+  var me = (tt.therapists || []).filter(function (t) { return String(t.id) === id; })[0];
+  var deploy = { deployed: false, note: "" };
+  if (me && !!me.full !== !!p.wasFull && normDate_(dateStr) === normDate_(bizTodayStr_())) deploy = autoDeploy_();
+  tt.deployNote = deploy.deployed ? (me.full ? "満了になりました。サイトにも数分で「満員」と出ます。" : "満了を外しました。サイトにも数分で反映されます。") : deploy.note;
+  return tt;
 }
 
 /* google.script.run はDate等を含む戻り値をnull化することがある。JSON往復で
@@ -1146,7 +1302,11 @@ function availabilityResponse_(p) {
         // 個人情報は一切含めない（担当者ID・区間・状態のみ）
         return { th: r.therapistId, s: r.startAt, e: r.endAt, st: r.status };
       });
-    return jsonp_(p.callback, { ok: true, busy: busy });
+    if (!want) return jsonp_(p.callback, { ok: true, busy: busy });
+    // 管理画面の○✖：手動の✖も「埋まっている時間」として返す（読めなければ全体を失敗にする＝空きと誤表示しない）
+    var dateStr = keyToDate_(want);
+    var pub = slotPublic_(dateStr, rows);
+    return jsonp_(p.callback, { ok: true, busy: busy.concat(pub.busy), full: pub.full });
   } catch (err) {
     return jsonp_(p.callback, { ok: false, reason: "availability error" });
   }
@@ -3448,7 +3608,7 @@ function feedbackSubmit_(b) {
    管理画面（Admin.html）は開いたときにこの版を確認し、Code.gs / lib.gs が古い・途中までしか
    貼られていない場合に警告を出す。※必ずファイルの「最後」に置く（途中で切れると無くなるので検出できる）。
    コードを変更したら Admin.html の APP_VERSION・lib.gs の LIB_VERSION と一緒に上げる。 */
-var CODE_VERSION = "2026-11-18-2";
+var CODE_VERSION = "2026-12-02-1";
 function adminVersion() {
   return { code: CODE_VERSION, lib: typeof LIB_VERSION === "undefined" ? "" : LIB_VERSION };
 }

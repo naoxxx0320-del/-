@@ -412,6 +412,24 @@ LINE → Cloudflare Worker（X-Line-Signature検証）→ LINEボット(line-boo
 - 実装：`adminSettleGet` / `adminSettleSave` / `adminSettleDelete` / `adminSetBackRate` / `adminPayroll`。
   テスト：`node apps-script/booking/tests/settle.test.mjs`（計算は `logic.test.mjs`）。
 
+### ○✖（30分ごとの空き管理）
+
+管理画面の「タイム表」で、セラピストごと・30分ごとに **○（ご案内できる）／✖（ご案内できない）** を付けます。
+
+- **予約の時間と前後の準備時間は自動で✖**（台帳から毎回計算。準備時間はスクリプトプロパティ `PREP_MIN`、既定20分）。
+  それ以外は○で、電話で受けた予約などはマスをタップして✖にします。見出しの「全部✖」「全部○」でまとめて変更できます。
+- 「マスをタップしたとき」で **○✖を切り替え**（既定）と **予約を登録**（従来の手動登録）を切り替えます。
+- **まだ終わっていない枠がすべて✖になると「満了」**。見出しに「満了」と出て、サイトでは「満員」になります
+  （今日の満了が変わったら、サイトをすぐ作り直します。GitHubの鍵が無いときは数時間おきの自動更新で反映）。
+- ✖は**すべてに反映**：公開の空き状況（`action=availability`）の `busy` に `st:"blocked"` として入るため、
+  WEB予約の画面・Mac の自動化（空き時間の告知・今すぐ欄・エステ魂のご案内状況）がその時間を「空きなし」として扱います。
+  WEB・LINE の新規予約は✖に重なると断ります（電話・管理画面からの登録は店の判断なので通します）。
+  満了の人の名前は `full` に入ります（セラピストの名前だけ。お客様の情報は含みません）。
+- 手動の✖はスクリプトプロパティ `SLOTX_YYYYMMDD`（`{担当者ID:[枠の開始分]}`）に保存します。
+  **予約台帳・出勤シートは変えません。** 7日より前の日の分は自動で消します。変更は「予約履歴」に `SLOT` として記録します。
+- 実装：`lib.gs` の `shiftSlots` / `slotStates` / `isFullSlots` / `blockRanges`、`Code.gs` の `adminSlotSet` / `slotPublic_` / `slotBlockedHit_`。
+  テスト：`node apps-script/booking/tests/slots.test.mjs`。
+
 ### 貼り替え漏れの検出（版の確認）
 
 管理画面は開いたときに、サーバー側の `Code.gs`（`CODE_VERSION`）と `lib.gs`（`LIB_VERSION`）の版が

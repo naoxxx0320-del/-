@@ -69,6 +69,20 @@
     table.tt td.bk.st-tentative { background:#fff6e2; }
     table.tt td.bk.st-confirmed { background:#e7f6ec; }
     .tt-hint { font-size:11px; color:#8a7c64; margin:6px 2px; }
+    /* ○✖（30分ごとの空き管理） */
+    table.tt td.slot { text-align:center; font-size:14px; font-weight:700; user-select:none; }
+    table.tt td.slot.o { color:#2f8f5b; }
+    table.tt td.slot.x { color:#c0392b; background:#fbecea; }
+    table.tt td.slot.prep { color:#b08a8a; background:#f7efe9; font-size:12px; cursor:default; }
+    table.tt td.slot.prep small { font-size:9.5px; font-weight:400; margin-left:2px; }
+    table.tt td.slot.past { opacity:.35; cursor:default; }
+    table.tt thead th .th-full { display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; background:#780f29; color:#fff; font-size:10.5px; }
+    table.tt thead th .th-end { display:inline-block; margin-left:4px; padding:0 6px; border-radius:999px; background:#9b968c; color:#fff; font-size:10.5px; }
+    table.tt thead th .th-ops { margin-top:3px; display:flex; gap:4px; justify-content:center; }
+    table.tt thead th .th-ops button { font-size:10.5px; padding:1px 6px; border:1px solid #c9b48a; background:#fff; color:#5a4a33; border-radius:6px; cursor:pointer; }
+    .tt-mode { display:flex; gap:6px; align-items:center; margin:0 2px 8px; font-size:12px; color:#5a4a33; flex-wrap:wrap; }
+    .tt-mode button { font-size:12px; padding:5px 10px; border:1px solid #c9b48a; background:#fff; color:#5a4a33; border-radius:999px; cursor:pointer; }
+    .tt-mode button.on { background:#5a4a33; color:#fff; border-color:#5a4a33; }
     /* ページ切替（予約／セラピスト） */
     .ptabs { display:inline-flex; gap:4px; margin-left:8px; }
     .ptab { padding:6px 12px; font-size:13px; background:transparent; color:#f3e6c9; border:1px solid rgba(243,230,201,.5); }
@@ -444,7 +458,7 @@
       { label: "延長30分", price: 6000 },
     ];
     var STAFF_EMAIL = "<?= staffEmail ?>";
-    var APP_VERSION = "2026-11-18-2"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
+    var APP_VERSION = "2026-12-02-1"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
 
     // 画面の不具合を「読み込み中」のまま止めず、理由を表示する
     function showVerWarn(msg){ var b=document.getElementById("ver-warn"); b.innerHTML=msg; b.style.display="block"; }
@@ -465,6 +479,7 @@
 
     function $(id){ return document.getElementById(id); }
     function toast(msg){ var t=$("toast"); t.textContent=msg; t.classList.add("on"); setTimeout(function(){t.classList.remove("on");},2200); }
+    function bizTodayInput(){ var d=new Date(Date.now()-6*3600e3); var p=function(n){return String(n).padStart(2,"0");}; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
     function todayStr(){ var d=new Date(); var p=function(n){return String(n).padStart(2,"0");}; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
     function dateInputToSlash(v){ return v ? v.replace(/-/g,"/").replace(/\/0/g,"/").replace(/^(\d+)\/(\d+)\/(\d+)/,function(_,y,m,d){return y+"/"+(+m)+"/"+(+d);}) : ""; }
     function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -492,7 +507,7 @@
     checkVersion();
 
     // 初期化
-    $("f-date").value = todayStr();
+    $("f-date").value = bizTodayInput(); // 営業日（朝6時までは前日。深夜も当日のタイム表を開く）
     COURSES.forEach(function(c){
       var o=document.createElement("option"); o.value=c.label; o.textContent=c.label+"（¥"+c.price.toLocaleString()+"）"; $("m-course").appendChild(o);
     });
@@ -650,16 +665,23 @@
       google.script.run
         .withSuccessHandler(renderTimetable)
         .withFailureHandler(function(e){ $("timetable").innerHTML='<div class="err">'+esc(e&&e.message?e.message:e)+'</div>'; })
-        .adminTimetable(dateInputToSlash($("f-date").value));
+        .adminTimetable(ttDate=dateInputToSlash($("f-date").value));
     }
+
+    // ○✖（30分ごとの空き管理）。tapMode: "slot"＝マスで○✖を切り替え／"book"＝マスで予約を登録（従来）
+    var tapMode="slot", ttRes=null, ttDate="", slotPending=0;
+    function slotFull(slots){ var rest=(slots||[]).filter(function(x){return !x.past;}); return rest.length>0 && rest.every(function(x){return x.st!=="o";}); }
+    window.setTapMode=function(m){ tapMode=m; if(ttRes) renderTimetable(ttRes); };
 
     function renderTimetable(res){
       if(!res||!res.ok){ $("timetable").innerHTML='<div class="err">'+esc((res&&res.reason)||"取得に失敗しました")+'</div>'; return; }
+      ttRes=res;
       var open=res.openMin, step=res.step, rowCount=Math.round((res.closeMin-open)/step);
       var ths=res.therapists||[];
       current={}; (res.bookings||[]).forEach(function(b){ current[b.id]=b; });
       if(!ths.length){ $("timetable").innerHTML='<div class="empty">この日に出勤・予約のある担当者がいません。</div>'; $("summary").textContent=""; return; }
-      $("summary").textContent = ths.length+"名 / 予約 "+res.bookings.length+"件";
+      var fulls=ths.filter(function(t){return t.full;}).map(function(t){return t.name;});
+      $("summary").textContent = ths.length+"名 / 予約 "+res.bookings.length+"件"+(fulls.length?" / 満了 "+fulls.join("・"):"");
       // 列ごとの配置（colMap[thIdx][rowIdx] = {kind:'bk',booking,span} or 'skip'）
       var cols = ths.map(function(){ return {}; });
       ths.forEach(function(t,ti){
@@ -669,8 +691,16 @@
           for(var k=1;k<g.span;k++) cols[ti][g.startIdx+k]='skip';
         });
       });
-      var html='<div class="tt-wrap"><table class="tt"><thead><tr><th class="tcol">時間</th>';
-      ths.forEach(function(t){ html+='<th>'+esc(t.name)+'</th>'; });
+      var html='<div class="tt-mode">マスをタップしたとき：'
+        +'<button type="button" class="'+(tapMode==="slot"?"on":"")+'" onclick="setTapMode(\'slot\')">○✖を切り替え</button>'
+        +'<button type="button" class="'+(tapMode==="book"?"on":"")+'" onclick="setTapMode(\'book\')">予約を登録</button></div>';
+      html+='<div class="tt-wrap"><table class="tt"><thead><tr><th class="tcol">時間</th>';
+      ths.forEach(function(t,ti){
+        html+='<th>'+esc(t.name)+(t.full?'<span class="th-full">満了</span>':t.ended?'<span class="th-end">終了</span>':'');
+        if((t.slots||[]).some(function(x){return !x.past;}))
+          html+='<div class="th-ops"><button type="button" onclick="slotAll('+ti+',true)">全部✖</button><button type="button" onclick="slotAll('+ti+',false)">全部○</button></div>';
+        html+='</th>';
+      });
       html+='</tr></thead><tbody>';
       for(var r=0;r<rowCount;r++){
         var min=open+r*step;
@@ -685,15 +715,58 @@
               +'<small>'+esc(b.course||"")+' / '+esc(b.statusLabel)+' / '+esc(b.source)+'</small></td>';
           } else {
             var inShift = (t.shiftStartMin!=null && t.shiftEndMin!=null) ? (min>=t.shiftStartMin && min<t.shiftEndMin) : true;
-            if(inShift) html+='<td class="cell free" onclick="openNewAt(\''+esc(t.id)+'\',\''+esc(minLabel(min))+'\')"></td>';
-            else html+='<td class="cell off"></td>';
+            var sl = (t.slots||[]).filter(function(x){return x.min===min;})[0];
+            if(!inShift && !sl) { html+='<td class="cell off"></td>'; continue; }
+            if(tapMode==="book" || !sl){
+              html+='<td class="cell free" onclick="openNewAt(\''+esc(t.id)+'\',\''+esc(minLabel(min))+'\')"></td>';
+            } else if(sl.st==="bk" || sl.st==="prep"){
+              html+='<td class="cell slot prep'+(sl.past?' past':'')+'" onclick="slotInfo()">✖<small>'+(sl.st==="bk"?"予約":"準備")+'</small></td>';
+            } else {
+              html+='<td class="cell slot '+sl.st+(sl.past?' past':'')+'" onclick="slotTap('+ti+','+min+')">'+(sl.st==="x"?"✖":"○")+'</td>';
+            }
           }
         }
         html+='</tr>';
       }
-      html+='</tbody></table></div><div class="tt-hint">空きマスをタップで手動登録／予約マスをタップで詳細。斜線は出勤時間外。</div>';
+      html+='</tbody></table></div><div class="tt-hint">○＝ご案内できる／✖＝ご案内できない（WEB予約・サイト・各ポータルの空き告知・今すぐ欄すべてに反映）。予約の時間と前後の準備時間（'+(res.prepMin||0)+'分）は自動で✖。電話で受けた予約などはタップで✖に。残りの枠が全部✖になると「満了」（サイトは「満員」）。斜線は出勤時間外。</div>';
       $("timetable").innerHTML=html;
     }
+
+    window.slotInfo=function(){ toast("予約の時間と前後の準備時間は自動で✖です"); };
+    function slotSend(t, mins, blocked, wasFull){
+      slotPending++;
+      google.script.run
+        .withSuccessHandler(function(res){
+          slotPending--;
+          if(!res||!res.ok){ toast((res&&res.reason)||"保存できませんでした"); loadTimetable(); return; }
+          if(res.deployNote) toast(res.deployNote);
+          if(slotPending===0) renderTimetable(res); // 続けてタップ中は画面をそのままにする（最後の結果で合わせる）
+        })
+        .withFailureHandler(function(e){ slotPending--; alert("保存できませんでした："+(e&&e.message?e.message:e)); loadTimetable(); })
+        .adminSlotSet({ date: ttDate, therapistId: t.id, mins: mins, blocked: blocked, wasFull: wasFull });
+    }
+    window.slotTap=function(ti, min){
+      if(!ttRes) return;
+      if(!hasServer("adminSlotSet")){ alert("サーバー側（Code.gs）が古いままです。最新の Code.gs を貼り付けて、デプロイを更新してください。"); return; }
+      var t=ttRes.therapists[ti], sl=(t.slots||[]).filter(function(x){return x.min===min;})[0];
+      if(!sl || sl.past || (sl.st!=="o" && sl.st!=="x")) return;
+      var wasFull=slotFull(t.slots), blocked=sl.st==="o";
+      sl.st = blocked ? "x" : "o"; t.full=slotFull(t.slots); // 先に画面を変える（保存は裏で）
+      renderTimetable(ttRes);
+      slotSend(t, [min], blocked, wasFull);
+    };
+    window.slotAll=function(ti, blocked){
+      if(!ttRes) return;
+      if(!hasServer("adminSlotSet")){ alert("サーバー側（Code.gs）が古いままです。最新の Code.gs を貼り付けて、デプロイを更新してください。"); return; }
+      var t=ttRes.therapists[ti];
+      var target=(t.slots||[]).filter(function(x){ return !x.past && x.st===(blocked?"o":"x"); });
+      if(!target.length){ toast(blocked?"○の枠はありません":"手動の✖はありません"); return; }
+      if(!confirm(t.name+" の残りの枠を"+(blocked?"全部✖（満了）にしますか？":"全部○に戻しますか？（予約・準備の✖はそのまま）"))) return;
+      var wasFull=slotFull(t.slots);
+      target.forEach(function(x){ x.st = blocked ? "x" : "o"; }); t.full=slotFull(t.slots);
+      renderTimetable(ttRes);
+      slotSend(t, target.map(function(x){return x.min;}), blocked, wasFull);
+    };
 
     window.openNewAt=function(therapistId, timeLabel){
       openEdit(null);
