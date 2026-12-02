@@ -15,6 +15,7 @@ import { collectShifts, bizToday } from "./shifts.mjs";
 import { freeWindows } from "./news/vacancy.mjs";
 import { timeLabel } from "./news/compose.mjs";
 import { soonWindows } from "./estama-soku.mjs";
+import { fullNames, withoutFull } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(HERE, "out");
@@ -138,7 +139,7 @@ async function main() {
   const { readBusy } = await import("./vacancy.mjs");
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`今すぐの欄：予約の空き状況を読めないため、何もしません（${e.message}）`); return; }
-  const wins = soonWindows(freeWindows({ shifts: todays, busy, midnightMs, nowMs }), nowMin, WITHIN_MIN)
+  const wins = soonWindows(withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs }), fullNames(today)), nowMin, WITHIN_MIN)
     .filter((w) => todays.some((s) => s.name === w.name && nowMin >= s.start && nowMin < s.end));
   if (!wins.length) { console.log("今すぐの欄：今すぐの空き（60分以上）がある人はいません"); return; }
   const { chromium } = await import("playwright");

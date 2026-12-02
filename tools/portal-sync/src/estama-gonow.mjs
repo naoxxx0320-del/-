@@ -9,13 +9,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSource, displayNameMap } from "./source.mjs";
 import { collectShifts, bizToday } from "./shifts.mjs";
+import { fullNames } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(HERE, "out");
 const STATE = join(OUT, "estama-gonow-state.json");
 const log = (s) => { console.log(s); mkdirSync(OUT, { recursive: true, mode: 0o700 }); appendFileSync(join(OUT, "estama-gonow-log.txt"), `${new Date().toISOString()} ${s}\n`); };
 const readJSON = (p, fb) => { try { return JSON.parse(readFileSync(p, "utf8")); } catch { return fb; } };
-export const STATUS = { now: "1", before: "7", after: "9" }; // 今すぐ・ご予約受付中・受付終了
+export const STATUS = { now: "1", before: "7", after: "9", full: "4" }; // 今すぐ・ご予約受付中・受付終了・完売（本日満了の印 src/full-today.mjs）
 export const MIN_GAP_MIN = 25;
 
 /** 出勤の状況：出勤中（start〜end）＝now、出勤前＝before、退勤後＝after、出勤なし＝null */
@@ -56,8 +57,9 @@ async function main() {
       const name = ((r.innerText || "").split("\n").map((x) => x.trim()).find((x) => x && !/\d{1,2}:\d{2}|ご案内状況|未設定/.test(x)) || "");
       return { sel: s.getAttribute("name"), name, value: s.value };
     }));
-    const plan = rows.map((r) => { const sh = todays.find((s) => s.name === r.name); const ph = phaseOf(sh, nowMin); return { ...r, phase: ph, want: ph ? STATUS[ph] : null }; });
-    const label = { now: "今すぐ", before: "ご予約受付中", after: "受付終了" };
+    const full = fullNames(today);
+    const plan = rows.map((r) => { const sh = todays.find((s) => s.name === r.name); let ph = phaseOf(sh, nowMin); if ((ph === "now" || ph === "before") && full.includes(r.name)) ph = "full"; return { ...r, phase: ph, want: ph ? STATUS[ph] : null }; });
+    const label = { now: "今すぐ", before: "ご予約受付中", after: "受付終了", full: "完売" };
     const head = `ご案内状況：残り ${before}回／${plan.map((r) => `${r.name}=${r.phase ? label[r.phase] : "出勤表になし（触らない）"}`).join("・")}`;
     if (cmd === "plan") { console.log(`${head} … 「◎今すぐご案内可」で表示できます`); return; }
     if (before <= 0) { log(`${head} … 今日の回数を使い切っています`); return; }
