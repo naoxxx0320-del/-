@@ -71,3 +71,9 @@ test("上限を 10:00〜翌5:00 に均等に配る", () => {
   assert.equal(allowedSoFar(5, 30 * 60), 5);
   assert.equal(allowedSoFar(0, 15 * 60), 0);
 });
+
+test("一覧で題名を照合するときは絵文字を外す", async () => {
+  const { titleKey } = await import("../src/news/sites.mjs");
+  assert.equal(titleKey("【新人】みかさん本日19:30〜出勤🌷"), "【新人】みかさん本日19:30〜出勤");
+  assert.equal(titleKey("🌸 本日の出勤 ✨"), "本日の出勤");
+});

@@ -37,10 +37,12 @@ async function attach(meta, fn) {
   try { const why = await fn(meta.photo); meta.image = why ? `写真なし（${why}）` : `写真：${meta.photo.name}`; }
   catch (e) { meta.image = `写真なし（${e.message.split("\n")[0].slice(0, 80)}）`; }
 }
-const titleKey = (t) => String(t).replace(/\s+/g, "").slice(0, 20);
+// 絵文字は外して比べる（駅ちかは題名の絵文字を消して保存するため）
+const plain = (t) => String(t).replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, "").replace(/\s+/g, "");
+export const titleKey = (t) => [...plain(t)].slice(0, 20).join("");
 async function listHas(page, url, title) {
   await page.goto(url, { waitUntil: "domcontentloaded" }); await pause(page, 1800);
-  const text = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, "");
+  const text = plain(await page.evaluate(() => document.body.innerText));
   return text.includes(titleKey(title));
 }
 
