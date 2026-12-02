@@ -1,0 +1,15 @@
+#!/usr/bin/env node
+// 毎時37分の自動実行（launchd：jp.aromadiamond.portal-gonow）。毎時7分の auto.mjs の間に、「今すぐ」系だけを動かす。
+//   ① エステ魂のご案内状況（src/estama-gonow.mjs）② エステラブ今スグご案内・駅ちか即ヒメ（src/now-status.mjs）
+// 1時間おきだと、19:30開始の人の空きを20:07まで拾えないため（2026-12-02 オーナーの指示書）。
+import { spawnSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
+for (const args of [["src/estama-gonow.mjs", "run"], ["src/now-status.mjs", "run"]]) {
+  const r = spawnSync(process.execPath, args, { cwd: HERE, encoding: "utf8", timeout: 8 * 60e3 });
+  const out = `${r.stdout || ""}${r.stderr || ""}`.trim().split("\n").filter(Boolean).slice(-3).join("\n");
+  console.log(`${new Date().toISOString()} ${args[0]}：${out || "（結果なし）"}`);
+  if (r.status !== 0) process.exitCode = 1;
+}

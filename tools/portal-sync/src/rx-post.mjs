@@ -22,7 +22,7 @@ const OUT = join(HERE, "out");
 const STATE = join(OUT, "rx-post-state.json");
 export const SHOP = "aromadiamond";
 // 在籍表の表示名 → リラクシィのアカウント（店舗が発行したもの）。config.local.json の rx.accounts で足せる
-export const ACCOUNTS = { さら: "sara00", かのん: "kanon00", ななお: "nanao00" };
+export const ACCOUNTS = { さら: "sara00", かのん: "kanon00" }; // ななおは退店（2026-12-01）。本人アカウントへの投稿はしない
 export const MAX_TEXT = 330;
 const BACKLOG_DAYS = 30;
 
@@ -159,7 +159,8 @@ async function main() {
   const cut = Date.now() - BACKLOG_DAYS * 86400e3;
   const all = [...cast, ...shop].filter((d) => atMs(d.at) >= cut).sort((a, b) => (a.at < b.at ? -1 : 1));
   const posted = new Set(state.posted);
-  const todo = all.filter((d) => !posted.has(d.id) && d.handle).map((d) => ({ ...d, post: composeText(d) }));
+  const { isRetired } = await import("./retired.mjs");
+  const todo = all.filter((d) => !posted.has(d.id) && d.handle && !isRetired(d.disp)).map((d) => ({ ...d, post: composeText(d) })); // 退店した人は転載しない
   const noAcc = [...new Set(all.filter((d) => !d.handle).map((d) => d.disp))];
   if (cmd === "plan") {
     console.log(`リラクシィ 写メ日記：転載予定 ${todo.length}件${noAcc.length ? `（アカウントがないため転載しない人：${noAcc.join("・")}）` : ""}`);

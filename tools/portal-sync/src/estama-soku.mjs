@@ -10,10 +10,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSource, displayNameMap } from "./source.mjs";
 import { collectShifts, bizToday } from "./shifts.mjs";
-import { freeWindows } from "./news/vacancy.mjs";
+import { freeWindows, prepOf } from "./news/vacancy.mjs";
 import { timeLabel } from "./news/compose.mjs";
 import { readBusy } from "./vacancy.mjs";
-import { fullNames, withoutFull } from "./full-today.mjs";
+import { blockedNames, withoutFull } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(HERE, "out");
@@ -41,7 +41,7 @@ async function main() {
   if (!todays.some((s) => s.start != null && nowMin >= s.start - 30 && nowMin < s.end)) { console.log("即セラ：今出勤している人はいません"); return; }
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`即セラ：予約の空き状況を読めないため、オンにしません（${e.message}）`); return; }
-  const soon = soonWindows(withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs }), fullNames(today)), nowMin);
+  const soon = soonWindows(withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs, prepMin: prepOf(config) }), blockedNames(today)), nowMin);
   if (!soon.length) { console.log("即セラ：今すぐの空き（60分以上）がある人はいません"); return; }
   const { chromium } = await import("playwright");
   const b = await chromium.connectOverCDP(config.browserCdpUrl || "http://127.0.0.1:9333", { timeout: 5000 }).catch(() => null);

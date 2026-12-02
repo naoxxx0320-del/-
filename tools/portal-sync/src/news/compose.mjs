@@ -166,6 +166,13 @@ export function pickNext(candidates, { rotation = 0, done = [], site } = {}) {
  * その日の上限を 10:00〜翌5:00 に均等に配る：今の時点までに出してよい件数
  *   nowMin は営業日の分（翌2:00 は 26*60）。開始前は0、終了後は上限まで。
  */
+/** 夜の出勤がある日は、18時までは上限から reserve 件を残す（夜の空き告知・出勤のお知らせのため。2026-12-02 オーナーの指示書） */
+export const NIGHT_RESERVE = { "esthe-ranking": 2 };
+export function nightCap(quota, nowMin, { reserve = 0, hasNight = false, until = 18 * 60 } = {}) {
+  if (!hasNight || !(reserve > 0) || nowMin >= until) return quota;
+  return Math.max(0, quota - reserve);
+}
+
 export function allowedSoFar(quota, nowMin, { start = 10 * 60, end = 29 * 60 } = {}) {
   if (!(quota > 0) || nowMin < start) return 0;
   if (nowMin >= end) return quota;

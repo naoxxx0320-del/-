@@ -66,10 +66,13 @@
   <footer>Mac が毎時の自動実行のたびに送った内容です。営業日は朝6時に切り替わります。お客様の情報は載せていません。</footer>
 </div>
 <script type="application/json" id="data"><?!= data ?></script>
+<script type="application/json" id="beat"><?!= beat ?></script>
 <script>
 (function () {
   var S = null;
   try { S = JSON.parse(document.getElementById("data").textContent); } catch (e) {}
+  var B = null;
+  try { B = JSON.parse(document.getElementById("beat").textContent); } catch (e) {}
   var app = document.getElementById("app");
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function hm(ms) { var d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
@@ -82,10 +85,12 @@
   upd.appendChild(document.createTextNode("（" + ago(S.generatedAt) + "）"));
 
   // いちばん上：全体の様子
-  var stale = Date.now() - S.generatedAt > 80 * 60000;
+  // 5分ごとの合図があれば、それで Mac が動いているかを見る（なければ毎時の状況の時刻で）
+  var stale = B && B.at ? Date.now() - B.at > 15 * 60000 : Date.now() - S.generatedAt > 80 * 60000;
   var reds = (S.attention || []).filter(function (a) { return a.level === "red"; }).length;
   var yellows = (S.attention || []).length - reds;
-  var top = stale ? ["red", "Mac から " + ago(S.generatedAt) + "以降、届いていません。Mac がスリープしていないか・電源につながっているか確かめてください"]
+  var top = stale ? ["red", "Mac から " + ago(B && B.at ? B.at : S.generatedAt) + "以降、届いていません。Mac がスリープしていないか・電源につながっているか確かめてください"]
+    : B && B.ac === false ? ["red", "Mac の電源コードが抜けています（電池 " + (B.battery == null ? "?" : B.battery) + "%）。つないでください"]
     : reds ? ["red", "止まっているものが " + reds + "件あります"]
     : yellows ? ["yellow", "確認してほしいものが " + yellows + "件あります"]
     : ["green", "すべて順調に動いています"];
@@ -101,7 +106,11 @@
   app.appendChild(el("h2", null, "Mac と作業用ブラウザ（" + S.bizDate + "）"));
   var mac = el("div", "mac");
   function cell(label, value) { var d = el("div"); d.appendChild(el("span", null, label)); d.appendChild(el("b", null, value)); mac.appendChild(d); }
-  cell("作業用ブラウザ", S.mac.browserOk === false ? "✕ 開いていない" : S.mac.browserOk ? "● 開いている" : "－");
+  cell("作業用ブラウザ", (B ? B.browserOk : S.mac.browserOk) === false ? "✕ 開いていない" : (B ? B.browserOk : S.mac.browserOk) ? "● 開いている" : "－");
+  if (B) {
+    cell("最後の合図（5分ごと）", hm(B.at) + "（" + ago(B.at) + "）");
+    cell("電源", B.ac === false ? "✕ 電池 " + (B.battery == null ? "?" : B.battery) + "%" : B.ac ? "● AC（電池 " + (B.battery == null ? "?" : B.battery) + "%）" : "－");
+  }
   cell("今日の自動実行", S.mac.runsToday + "回（終わった " + S.mac.finishedToday + "回）");
   cell("最後に始まった", S.mac.lastRunAt ? hm(S.mac.lastRunAt) : "－");
   cell("最後に終わった", S.mac.lastEndAt ? hm(S.mac.lastEndAt) : "－");

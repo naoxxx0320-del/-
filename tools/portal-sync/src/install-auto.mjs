@@ -7,7 +7,8 @@
 //   ・jp.aromadiamond.portal-browser：作業用ブラウザを開いたままにする（閉じたら開き直す）。caffeinate で Mac のスリープを止める
 //     （-i：操作がないときのスリープ、-s：電源アダプタ接続中のスリープ。バッテリーでふたを閉じたときのスリープは止められない）
 //   ・jp.aromadiamond.portal-auto   ：1時間ごと（毎時7分）に src/auto.mjs を実行する
-//   ・jp.aromadiamond.portal-gonow  ：毎時37分に src/estama-gonow.mjs run（エステ魂のご案内状況を30分ごとにするため）
+//   ・jp.aromadiamond.portal-gonow  ：毎時37分に src/half-hour.mjs（エステ魂のご案内状況と、エステラブ・駅ちかの今すぐ欄を30分ごとにするため）
+//   ・jp.aromadiamond.portal-beat   ：5分ごとに src/status.mjs beat（生きている合図と電源の状態を管理画面へ。止まったら Google からメール）
 //   node src/install-auto.mjs install --only <ラベル> … その1つだけ登録し直す
 // 記録：tools/portal-sync/out/launchd-*.log
 import { writeFileSync, mkdirSync, existsSync, unlinkSync } from "node:fs";
@@ -32,8 +33,13 @@ const JOBS = {
   },
   // エステ魂のご案内状況を30分ごとにするため、毎時37分にもこれだけ動かす（7分は auto.mjs の中で動く）
   "jp.aromadiamond.portal-gonow": {
-    args: [NODE, join(HERE, "src", "estama-gonow.mjs"), "run"],
+    args: [NODE, join(HERE, "src", "half-hour.mjs")],
     extra: "<key>StartCalendarInterval</key><dict><key>Minute</key><integer>37</integer></dict>",
+  },
+  // 生きている合図（5分ごと・数秒で終わる）。Mac が止まると届かなくなり、Google 側が15分でオーナーにメールする
+  "jp.aromadiamond.portal-beat": {
+    args: [NODE, join(HERE, "src", "status.mjs"), "beat"],
+    extra: "<key>StartInterval</key><integer>300</integer>\n  <key>RunAtLoad</key><true/>",
   },
 };
 // --only <ラベル>：その1つだけ登録し直す（作業用ブラウザを開き直さないため）

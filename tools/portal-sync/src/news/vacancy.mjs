@@ -15,14 +15,15 @@ const ceilTo = (m, step) => Math.ceil(m / step) * step;
  *   busy：予約 [{ th（シートの名前）, s, e }]（ミリ秒）
  *   midnightMs：営業日の 0:00（日本時間）のミリ秒、nowMs：今
  */
-export function freeWindows({ shifts, busy, midnightMs, nowMs, minLen = MIN_LEN, leadMin = LEAD_MIN, step = 10 }) {
+export function freeWindows({ shifts, busy, midnightMs, nowMs, minLen = MIN_LEN, leadMin = LEAD_MIN, step = 10, prepMin = 0 }) {
   const nowMin = (nowMs - midnightMs) / 60000;
   const out = [];
   for (const s of shifts || []) {
     if (s.start == null || s.end == null || s.end <= s.start) continue;
     const taken = (busy || [])
       .filter((b) => String(b.th) === String(s.key) || String(b.th) === String(s.name))
-      .map((b) => ({ s: (b.s - midnightMs) / 60000, e: (b.e - midnightMs) / 60000 }))
+      // 準備・清掃の時間（prepMin）を、予約の前後に足して埋まっている扱いにする
+      .map((b) => ({ s: (b.s - midnightMs) / 60000 - prepMin, e: (b.e - midnightMs) / 60000 + prepMin }))
       .filter((b) => Number.isFinite(b.s) && Number.isFinite(b.e) && b.e > b.s)
       .sort((a, b) => a.s - b.s);
     let cur = Math.max(s.start, ceilTo(nowMin + leadMin, step));
@@ -37,6 +38,24 @@ export function freeWindows({ shifts, busy, midnightMs, nowMs, minLen = MIN_LEN,
   }
   return out.sort((a, b) => a.start - b.start || a.name.localeCompare(b.name));
 }
+
+/** 今すぐ始められる空き：今から within 分以内に始まる、60分以上の空き（名前ごとに最初の1つ）。
+ *  freeWindows の「今から30分より後」の決まり（告知用）は使わず、今の時刻から数える。 */
+export function startableWindows({ shifts, busy, midnightMs, nowMs, prepMin = 0, within = 15 }) {
+  const nowMin = (nowMs - midnightMs) / 60000;
+  const all = freeWindows({ shifts, busy, midnightMs, nowMs, leadMin: 0, prepMin });
+  const out = new Map();
+  for (const w of all) if (w.start <= nowMin + within && !out.has(w.name)) out.set(w.name, w);
+  return [...out.values()];
+}
+
+/** その人の次の空き（今から数えて最初の60分以上の空き。なければ null） */
+export function nextWindow({ shift, busy, midnightMs, nowMs, prepMin = 0 }) {
+  return freeWindows({ shifts: [shift], busy, midnightMs, nowMs, leadMin: 0, prepMin })[0] || null;
+}
+
+/** 設定の準備・清掃時間（分）。未設定は 0（オーナーの確認待ち） */
+export const prepOf = (config) => { const n = Number(((config || {}).availability || {}).prepMin); return Number.isFinite(n) && n >= 0 ? n : 0; };
 
 /** 今告知する時刻（まだ出していない時刻のうち、来ている一番新しいもの。なければ null） */
 export function dueSlot(nowMin, done = []) {
