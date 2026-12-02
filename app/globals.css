@@ -4250,12 +4250,12 @@ body.menu-open {
   color: #382313;
   white-space: nowrap;
 }
-/* 新人情報・本日の出勤の帯（温かいアイボリー） */
+/* 新人情報・本日の出勤の帯（背景は透明にして、トップの大理石を見せる。カードはアイボリーのまま） */
 .staff-band {
   position: relative;
   z-index: 2;
   margin-top: 24px;
-  background: #fcf7ef;
+  background: transparent;
 }
 .staff-band .staff-grid {
   gap: 11px;
