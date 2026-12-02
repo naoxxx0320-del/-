@@ -243,7 +243,7 @@ export default function SiteChrome({ base = "", hideFooterbar = false }) {
           <div className="menu-tel">
             <div className="mt-num">Tel:{SITE.telephoneDisplay}</div>
             <div className="mt-hours">
-              [営業時間]10:00〜翌5:00 [電話受付]9:30〜翌4:00
+              [営業時間]10:00〜翌5:00 [電話受付]9:00〜翌4:00
             </div>
           </div>
         </div>
