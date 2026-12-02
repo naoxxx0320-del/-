@@ -3986,63 +3986,41 @@ body.menu-open {
   gap: 12px;
   padding: 6px 12px 16px;
 }
-/* 角丸ゴールドグラデーションの二重フレーム */
+/* セラピストのカード（2026-12-02 オーナーの見本：アイボリー×細い金枠）
+   写真（3:4・端まで）→ 名前＋線画のハート → 年齢/身長/カップ → 出勤の表示（えんじ）。 */
 .staff-card {
+  --sc-ivory: #fcf7ef;
+  --sc-gold: #b58d4b;
+  --sc-ink: #382313;
+  --sc-wine: #780f29;
   position: relative;
   height: 100%; /* グリッドセル（＝行の高さ）いっぱいに広げる */
-  padding: 3px; /* フレームの太さ */
-  border-radius: 16px;
-  background: linear-gradient(150deg, #f2dca0 0%, #bd8f45 42%, #f2dca0 68%, #a9793b 100%);
-  box-shadow: 0 5px 16px rgba(60, 20, 30, 0.34);
-  transition: transform 0.14s ease, box-shadow 0.16s ease;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--sc-gold);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--sc-ivory);
+  transition: transform 0.14s ease;
 }
 .staff-card:active {
   transform: scale(0.99);
 }
-@media (hover: hover) {
-  .staff-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 26px rgba(60, 20, 30, 0.44);
-  }
-}
-.staff-card-inner {
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  border-radius: 13px;
-  overflow: hidden;
-  background: linear-gradient(180deg, #61101c, #420b14);
-}
-/* 内側の細い金線 */
-.staff-card-inner::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgba(230, 205, 140, 0.55);
-  border-radius: 10px;
-  pointer-events: none;
-  z-index: 3;
-}
-/* 写真＋情報をまとめる領域（ここにカード全体リンクをかぶせる） */
-.staff-main {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-/* カード全体を覆う詳細リンク（ハートはこの上に重ねて別クリックに） */
+/* カード全体を覆うプロフィールへのリンク（ハート・出勤予定リンクはこの上に重ねる） */
 .staff-hit {
   position: absolute;
   inset: 0;
   z-index: 1;
   text-decoration: none;
 }
+.staff-hit:focus-visible {
+  outline: 2px solid var(--sc-wine);
+  outline-offset: -3px;
+}
 .staff-photo {
   position: relative;
-  flex: 1 0 auto; /* 余った高さは写真が埋める（下部の余白を解消） */
-  aspect-ratio: 3 / 4; /* 基本の縦横比。行が高いときはここから伸びる */
+  flex: 0 0 auto;
+  aspect-ratio: 3 / 4; /* 2列で写真の高さがそろう */
   overflow: hidden;
   background: linear-gradient(160deg, #e7dac2 0%, #d3bf9d 55%, #c9b78f 100%);
 }
@@ -4050,6 +4028,7 @@ body.menu-open {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 20%; /* 頭や手持ちのカードが切れにくいよう、少し上寄せ */
   display: block;
 }
 .staff-ph-dia {
@@ -4061,197 +4040,238 @@ body.menu-open {
   color: #fff;
   opacity: 0.5;
 }
-/* 斜めリボン */
-.staff-ribbon {
-  position: absolute;
-  top: 20px;
-  left: -36px;
-  transform: rotate(-45deg);
-  width: 150px;
-  text-align: center;
-  background: linear-gradient(180deg, #8f1223, #6a0e19);
-  color: #f3d99c;
-  font-family: var(--font-serif-jp), serif;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  padding: 5px 0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  border-top: 1px solid rgba(240, 214, 150, 0.4);
-  border-bottom: 1px solid rgba(240, 214, 150, 0.4);
-  z-index: 3;
-}
-.staff-ribbon.new {
-  font-family: var(--font-serif-en), serif;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-}
-/* 情報パネル */
+/* 情報欄 */
 .staff-info {
   position: relative;
-  flex: 0 0 auto;
-  padding: 12px 14px 14px;
-  background: radial-gradient(120% 90% at 50% 0%, #6a1120 0%, #4c0c15 75%);
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 13px 12px;
+  background: var(--sc-ivory);
 }
-.staff-heart {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 2; /* カード全体リンクより前面（ハート単独でタップ可能に） */
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  cursor: pointer;
-  background: radial-gradient(circle at 32% 28%, #f0d693, #c39a54);
-  border: 1.5px solid #e7cd8b;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  transition: transform 0.12s ease, box-shadow 0.14s ease;
-}
-/* 未登録：輪郭のみ／登録済み：塗りつぶし＋発光 */
-.staff-heart svg {
-  fill: none;
-  stroke: #f6e8bd;
-  stroke-width: 2.4;
-}
-.staff-heart.on svg {
-  fill: #f6e8bd;
-  stroke: #f6e8bd;
-}
-.staff-heart.on {
-  box-shadow: 0 0 0 2px rgba(246, 232, 189, 0.55), 0 1px 5px rgba(0, 0, 0, 0.5);
-}
-.staff-heart:active {
-  transform: scale(0.92);
+.staff-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
 }
 .staff-name {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex-wrap: nowrap; /* NEWバッジを名前の横に固定（下に回り込ませない） */
-  font-family: var(--font-serif-jp), serif;
-  font-size: 17px;
-  color: #f6ece0;
-  letter-spacing: 0.01em;
-  padding-right: 32px; /* 右上のハート(34px)を避ける最小限の余白 */
-  line-height: 1.2;
+  gap: 5px;
   min-width: 0;
+  font-family: var(--font-serif-jp), serif;
+  font-size: 23px;
+  font-weight: 500;
+  color: var(--sc-ink);
+  letter-spacing: 0.04em;
+  line-height: 1.2;
 }
-/* 名前本体：1行に固定し、長い場合のみ省略（NEWを下に回り込ませない） */
 .staff-name-text {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 名前の横のNEWバッジ */
+/* 名前の横のNEW（新人情報の欄では出さない） */
 .staff-new {
   flex: none;
-  padding: 2px 5px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #e8c877, #c39a52);
-  border: 1px solid #efd79b;
-  color: #5a0f1c;
+  padding: 1px 5px;
+  border: 1px solid var(--sc-gold);
+  border-radius: 3px;
+  color: var(--sc-wine);
   font-family: var(--font-serif-en), serif;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   line-height: 1.5;
 }
-/* 極狭幅(旧機種など)では名前をさらに一段小さくして、NEW付きでも1行に収める */
-@media (max-width: 360px) {
-  .staff-name {
-    font-size: 15px;
-    padding-right: 30px;
-  }
+/* 線画のハート：見た目は19px、押せる範囲は44px四方 */
+.staff-heart {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -10px -12px -10px 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.staff-age-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-top: 5px;
+.staff-heart svg {
+  fill: none;
+  stroke: var(--sc-ink, #382313);
+  stroke-width: 2;
+  transition: transform 0.12s ease, fill 0.12s ease;
 }
-.staff-gem {
-  display: block;
+.staff-heart.on svg {
+  fill: var(--sc-wine, #780f29);
+  stroke: var(--sc-wine, #780f29);
 }
-.staff-age {
-  color: #d9b978;
-  font-size: 13px;
-  font-family: var(--font-serif-en), serif;
+.staff-heart:active svg {
+  transform: scale(0.88);
 }
-.staff-stats {
-  margin-top: 8px;
-  font-family: var(--font-serif-en), serif;
-  /* 常に1行に収めて全カードの茶色パネルの高さを揃える（花恋＝1行に合わせる） */
+.staff-heart:focus-visible {
+  outline: 2px solid var(--sc-wine, #780f29);
+  outline-offset: -6px;
+  border-radius: 50%;
+}
+.staff-prof {
+  margin-top: 4px;
+  font-family: var(--font-serif-jp), serif;
+  font-size: 13.5px;
+  color: #5a4532;
+  letter-spacing: 0.02em;
   white-space: nowrap;
-  font-size: 10px;
-  letter-spacing: -0.01em;
-  color: #ecd9ad;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-/* 出勤時間（出勤情報ページ） */
-.staff-sched {
+/* 出勤の表示（最下段・左揃え・えんじ） */
+.staff-when {
+  margin-top: auto;
+  padding-top: 8px;
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  font-family: var(--font-serif-jp), serif;
+  font-size: 13.5px;
+  color: var(--sc-wine);
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  min-width: 0;
+}
+.staff-when-today {
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  margin-top: 10px;
-  padding-top: 9px;
-  border-top: 1px solid rgba(230, 205, 140, 0.22);
-  font-size: 13px;
-  color: #f0e2cb;
-  letter-spacing: 0.03em;
+  min-width: 0;
 }
-.staff-sched-clock {
-  font-size: 14px;
-}
-/* 空き状況バー（出勤情報ページ） */
-.staff-status {
-  text-align: center;
-  padding: 9px;
-  font-family: var(--font-serif-jp), serif;
-  font-size: 13px;
-  letter-spacing: 0.14em;
-  color: #fff;
-}
-.staff-status-dot {
-  display: inline-block;
+.staff-dot {
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  background: var(--sc-wine);
+}
+.staff-when-link {
+  position: relative;
+  z-index: 2; /* カード全体のリンクより前に出して、出勤情報へ直接移動 */
+  color: var(--sc-wine);
+  text-decoration: none;
+  padding: 6px 0;
+  margin: -6px 0;
+}
+.staff-when-link:active {
+  opacity: 0.7;
+}
+/* 空き状況（本日の出勤・出勤情報）：小さな文字と色の点 */
+.staff-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.staff-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
   background: currentColor;
-  margin-right: 7px;
-  vertical-align: middle;
 }
 .staff-status.ok {
-  background: linear-gradient(180deg, #2f9a63, #1f7a4c);
+  color: #2f7a4f;
 }
 .staff-status.few {
-  background: linear-gradient(180deg, #d39a3a, #bb7c1e);
+  color: #b06a12;
 }
 .staff-status.full {
-  background: linear-gradient(180deg, #6a5c54, #574a44);
+  color: #7d726a;
 }
 /* 予約ボタン（出勤情報ページ） */
 .staff-reserve {
+  position: relative;
+  z-index: 2;
   display: block;
   text-align: center;
-  padding: 12px 10px;
-  background: linear-gradient(180deg, #d8b25a 0%, #b6862f 100%);
-  color: #3a2c0e;
+  padding: 11px 10px;
+  border-top: 1px solid var(--sc-gold);
+  background: var(--sc-ivory);
+  color: var(--sc-wine);
   font-family: var(--font-serif-jp), serif;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
   letter-spacing: 0.06em;
   text-decoration: none;
 }
 .staff-reserve:active {
-  filter: brightness(0.96);
+  background: #f4ead8;
 }
 .staff-reserve.disabled {
-  background: #ece7de;
   color: #a79c8c;
-  font-weight: 600;
+  font-weight: 500;
   cursor: not-allowed;
+}
+@media (max-width: 360px) {
+  .staff-name {
+    font-size: 20px;
+  }
+  .staff-info {
+    padding: 9px 10px 11px;
+  }
+}
+
+/* 見本の見出し：「―― 新人情報 ――」（左右にシャンパンゴールドの線・英字なし） */
+.section-head.lined {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 0;
+  padding: 22px 16px 14px;
+  border-bottom: 0;
+}
+.section-head.lined::before,
+.section-head.lined::after {
+  content: "";
+  flex: 1 1 0;
+  height: 1px;
+  background: #c9a868;
+}
+.section-head.lined .sh-jp {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: #382313;
+  white-space: nowrap;
+}
+/* 新人情報・本日の出勤の帯（温かいアイボリー） */
+.staff-band {
+  position: relative;
+  z-index: 2;
+  margin-top: 24px;
+  background: #fcf7ef;
+}
+.staff-band .staff-grid {
+  gap: 11px;
+  padding: 2px 11px 18px;
+}
+.staff-band {
+  padding-bottom: 18px;
+}
+.staff-band .more {
+  margin: 4px auto 0;
+}
+.staff-band .therapists-empty {
+  margin-top: 0;
+}
+.staff-band .area-band {
+  margin: 0 0 12px;
 }
 
 /* =========================================================

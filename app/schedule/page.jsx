@@ -107,6 +107,7 @@ export default function Schedule() {
                 base="../"
                 href={t.id ? `../therapist/${t.id}/` : "#"}
                 sched={t.sched}
+                showToday={false}
                 status={t.status}
                 reserveHref={`../reserve/?t=${encodeURIComponent(t.name)}&d=${encodeURIComponent(
                   day.date || day.label || ""

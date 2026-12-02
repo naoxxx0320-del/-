@@ -1,12 +1,14 @@
-/* 従業員紹介カード（トップ「本日の出勤」／セラピスト一覧／出勤情報で共用）。
-   角丸ゴールド二重フレーム＋上部コーナー装飾＋斜めリボン＋ワイン地の情報パネル
-   （名前・ダイヤ＋年齢・T/B/W/H）＋ゴールドのハート。
-   出勤情報ページ用に sched（出勤時間）/ status（空き状況）/ reserveHref（予約）を任意で表示。 */
+/* 従業員紹介カード（トップ「新人情報」「本日の出勤」／セラピスト一覧／出勤情報で共用）。
+   2026-12-02 オーナーの見本に合わせてアイボリー×細い金枠に変更：
+   写真（3:4・端まで）→ 名前（明朝・濃い茶）＋線画のハート → 「27歳 / 156cm / E」→ 出勤の表示（えんじ）。
+   出勤の表示：sched があれば「● 本日 19:30〜翌1:00」（showToday=false のときは日付なしで時間だけ）＋空き状況、
+   なければ本日出勤の人は「● 本日出勤」、それ以外は「出勤予定を見る ›」（プロフィールの出勤情報へ）。
+   hideNew：新人情報の欄では見出しで新人と分かるため、名前横の NEW を出さない。 */
 import { photoSrc } from "./photo";
 import FavoriteHeart from "./FavoriteHeart";
 import { displayName } from "./names";
 
-// 表示するリボン（優先度：本日出勤 > 人気 > おすすめ）。新人は名前横のNEWバッジで表示。
+// 以前の斜めリボン用（ほかの画面から使われている場合のために残す）
 export function ribbonOf(t) {
   const tags = t.tags || [];
   if (t.ribbonOverride) return t.ribbonOverride;
@@ -21,98 +23,91 @@ function statusClass(status) {
   const s = String(status || "");
   if (s.includes("満")) return "full";
   if (s.includes("わずか") || s.includes("残")) return "few";
-  if (s.includes("空き") || s.includes("受付")) return "ok";
   return "ok";
 }
 
-export default function StaffCard({
-  t,
-  href,
-  base = "",
-  sched,
-  status,
-  reserveHref,
-}) {
+/** 「27歳 / 156cm / E」：登録されている項目だけ */
+export function profileLine(t) {
+  const num = (v) => String(v ?? "").replace(/[^\d.]/g, "");
+  const parts = [];
+  if (num(t.age)) parts.push(`${num(t.age)}歳`);
+  if (num(t.height)) parts.push(`${num(t.height)}cm`);
+  // カップは cup の登録値。なければ stats の「B.(E)」から
+  const fromStats = ((t.stats || []).find((x) => /^B\./.test(String(x))) || "").match(/\(([A-Za-z]{1,2})\)/);
+  const cup = String(t.cup ?? (fromStats ? fromStats[1] : "")).trim().replace(/[()（）]/g, "");
+  if (/^[A-Za-z]{1,2}$/.test(cup)) parts.push(cup.toUpperCase());
+  return parts.join(" / ");
+}
+
+export default function StaffCard({ t, href, base = "", sched, status, reserveHref, hideNew = false, showToday = true }) {
   const src = photoSrc(t.photo, base);
-  const rb = ribbonOf(t);
-  const stats = (t.stats || [])
-    .map((s) => s.replace(".", " "))
-    .filter((s) => !/\s$/.test(s))
-    .join(" / ");
   const scls = statusClass(status);
   const isFull = scls === "full";
+  const prof = profileLine(t);
+  const name = displayName(t);
 
   return (
     <article className="staff-card">
-      <div className="staff-card-inner">
-        <div className="staff-main">
-          {/* カード全体を覆うリンク（ハートと入れ子にならないストレッチリンク方式） */}
-          <a className="staff-hit" href={href} aria-label={`${displayName(t)} の詳細`} />
+      {/* カード全体を覆うリンク（ハート・出勤予定リンクと入れ子にならないストレッチリンク方式） */}
+      <a className="staff-hit" href={href} aria-label={`${name} のプロフィール`} />
 
-          <div className="staff-photo" style={{ background: t.photoBg }}>
-            {rb && <span className={`staff-ribbon ${rb.cls}`}>{rb.label}</span>}
-            {src ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img className="staff-photo-img" src={src} alt={displayName(t)} loading="lazy" />
-            ) : (
-              <span className="staff-ph-dia" aria-hidden="true">
-                ◆
-              </span>
-            )}
+      <div className="staff-photo" style={{ background: t.photoBg }}>
+        {src ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="staff-photo-img" src={src} alt={name} loading="lazy" />
+        ) : (
+          <span className="staff-ph-dia" aria-hidden="true">◆</span>
+        )}
+      </div>
+
+      <div className="staff-info">
+        <div className="staff-name-row">
+          <div className="staff-name">
+            <span className="staff-name-text">{name}</span>
+            {t.isNew && !hideNew && <span className="staff-new">NEW</span>}
           </div>
-
-          <div className="staff-info">
-            <FavoriteHeart id={t.id} />
-
-            <div className="staff-name">
-              <span className="staff-name-text">{displayName(t)}</span>
-              {t.isNew && <span className="staff-new">NEW</span>}
-            </div>
-
-            {t.age && (
-              <div className="staff-age-row">
-                <svg className="staff-gem" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
-                  <path d="M5 9 L12 3 L19 9 L12 21 Z" fill="#d9b978" />
-                  <path
-                    d="M5 9 H19 M9.2 9 L12 21 M14.8 9 L12 21 M9.2 9 L12 3 M14.8 9 L12 3"
-                    fill="none"
-                    stroke="#7a0f1f"
-                    strokeWidth="0.7"
-                  />
-                </svg>
-                <span className="staff-age">({t.age})</span>
-              </div>
-            )}
-
-            {stats && <div className="staff-stats">{stats}</div>}
-
-            {sched && (
-              <div className="staff-sched">
-                <span className="staff-sched-clock" aria-hidden="true">🕐</span>
-                <span>{sched}</span>
-              </div>
-            )}
-          </div>
+          <FavoriteHeart id={t.id} name={name} />
         </div>
 
-        {status && (
-          <div className={`staff-status ${scls}`}>
-            <span className="staff-status-dot" aria-hidden="true" />
-            {status}
-          </div>
-        )}
+        {prof && <div className="staff-prof">{prof}</div>}
 
-        {reserveHref &&
-          (isFull ? (
-            <div className="staff-reserve disabled" aria-disabled="true">
-              満員（予約不可）
-            </div>
+        <div className="staff-when">
+          {sched ? (
+            <>
+              <span className="staff-when-today">
+                <span className="staff-dot" aria-hidden="true" />
+                {showToday ? `本日 ${sched}` : sched}
+              </span>
+              {status && (
+                <span className={`staff-status ${scls}`}>
+                  <span className="staff-status-dot" aria-hidden="true" />
+                  {status}
+                </span>
+              )}
+            </>
+          ) : !t.absent ? (
+            <span className="staff-when-today">
+              <span className="staff-dot" aria-hidden="true" />
+              本日出勤
+            </span>
           ) : (
-            <a className="staff-reserve" href={reserveHref}>
-              この時間で予約する →
+            <a className="staff-when-link" href={`${href}#schedule`}>
+              出勤予定を見る <span aria-hidden="true">›</span>
             </a>
-          ))}
+          )}
+        </div>
       </div>
+
+      {reserveHref &&
+        (isFull ? (
+          <div className="staff-reserve disabled" aria-disabled="true">
+            満員（予約不可）
+          </div>
+        ) : (
+          <a className="staff-reserve" href={reserveHref}>
+            この時間で予約する ›
+          </a>
+        ))}
     </article>
   );
 }
