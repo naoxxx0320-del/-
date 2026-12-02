@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { loadSource, displayNameMap } from "./source.mjs";
 import { collectShifts, bizToday } from "./shifts.mjs";
 import { pickPhotoName, photoFile, padded } from "./news/photos.mjs";
-import { shiftPost, offerPost, appealPost, couponPost, forwardPost, pickNext, fitPost, allowedFor, allowedSoFar } from "./news/compose.mjs";
+import { shiftPost, offerPost, appealPost, couponPost, forwardPost, pickNext, fitPost, allowedFor, allowedSoFar, nightCap, NIGHT_RESERVE } from "./news/compose.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(HERE, "..", "..");
@@ -160,7 +160,8 @@ async function main() {
 
     for (const site of sites) {
       const day = ((state.days[site] ||= {})[today] ||= { count: 0, keys: [], rotation: 0 });
-      const want = process.argv.includes("--now") ? day.count + 1 : allowedSoFar(quota[site], nowMin);
+      const hasNight = todays.some((s) => s.start != null && s.start >= 17 * 60);
+      const want = process.argv.includes("--now") ? day.count + 1 : Math.min(allowedSoFar(quota[site], nowMin), nightCap(quota[site], nowMin, { reserve: ((config.news || {}).nightReserve || NIGHT_RESERVE)[site] || 0, hasNight }));
       let remain = null;
       if (site === "ekichika") remain = await S.ekichikaRemaining(page).catch(() => null);
       if (site === "eslove") remain = await S.esloveRemaining(page).catch(() => null);

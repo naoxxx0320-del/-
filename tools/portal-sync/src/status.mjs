@@ -2,6 +2,8 @@
 // 自動化の状況（スマホでも見られる管理画面）：Mac の記録（out/*.txt）から今日の状況をまとめ、Google の管理画面に送る。
 //   node src/status.mjs show   … まとめを表示するだけ（送らない）
 //   node src/status.mjs send   … Google の管理画面に送る（auto.mjs の最後に毎時）
+//   node src/status.mjs beat   … 生きている合図（5分ごと。launchd：jp.aromadiamond.portal-beat）。時刻・電源・作業用ブラウザ・最後の自動実行の時刻だけを送る。
+//                                電源コードが抜けていたら Mac に通知する（30分に1回まで）。Google 側は15分届かなければオーナーにメールする（gas/status/Code.gs）。
 // 送り先：config.local.json の statusUrl（Apps Script の「受け取り用」URL。node src/status-setup.mjs url で入れる）。
 // 合言葉：Mac のキーチェーン「portal-status-gas」（node src/status-setup.mjs token で作る。画面やログには出さない）。
 // 送る中身：各機能の今日の記録（セラピストの名前・時刻・投稿の題名・止まった理由）と Mac の状態だけ。
@@ -145,10 +147,50 @@ function token() {
 }
 export const URL_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
 
+/** pmset -g batt の文字から電源の状態（通信しない） */
+export function parsePower(text) {
+  const t = String(text || "");
+  const pct = Number((t.match(/(\d+)%/) || [])[1]);
+  return { ac: /AC Power/.test(t) ? true : /Battery Power/.test(t) ? false : null, battery: Number.isFinite(pct) ? pct : null };
+}
+
+async function post(url, body) {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "text/plain;charset=utf-8" }, body: JSON.stringify(body), redirect: "follow", signal: AbortSignal.timeout(30000) });
+  const txt = await res.text();
+  let j = null; try { j = JSON.parse(txt); } catch {}
+  if (!j) throw new Error(`管理画面の応答を読めません（${res.status}）。Apps Script を「全員」がアクセスできる設定で公開したか確かめてください`);
+  if (!j.ok) throw new Error(`管理画面が受け取りませんでした（${j.error || "理由なし"}）`);
+  return j;
+}
+
+async function beat(config) {
+  const power = parsePower(spawnSync("/usr/bin/pmset", ["-g", "batt"], { encoding: "utf8" }).stdout);
+  const browserOk = await browserAlive(config.browserCdpUrl || "http://127.0.0.1:9333");
+  const auto = todayLines(read("auto-log.txt"), Date.now() - 6 * 3600e3);
+  const lastRun = [...auto].reverse().find((l) => /^---- 自動実行/.test(l.text));
+  const lastEnd = [...auto].reverse().find((l) => /^(すべて終わりました|要確認：|自動実行：止まりました)/.test(l.text));
+  // 電源コードが抜けているときは Mac に通知（30分に1回まで）
+  if (power.ac === false) {
+    const f = join(OUT, "power-alert.json");
+    let last = 0; try { last = JSON.parse(readFileSync(f, "utf8")).at || 0; } catch {}
+    if (Date.now() - last > 30 * 60e3) {
+      spawnSync("/usr/bin/osascript", ["-e", `display notification "電源コードが抜けています（電池 ${power.battery ?? "?"}%）。つながないと自動実行が止まります" with title "掲載サイトの自動更新" sound name "Basso"`]);
+      mkdirSync(OUT, { recursive: true, mode: 0o700 }); writeFileSync(f, JSON.stringify({ at: Date.now() }));
+    }
+  }
+  // 古い Apps Script（合図を知らない版）に送ると状況が空で上書きされるため、Google 側を新しくしてから config.local.json の statusBeat を true にする
+  if (config.statusBeat !== true) { console.log("合図：Google 側の準備待ちのため送っていません（電源の確認だけしました）"); return; }
+  const url = String(config.statusUrl || "").trim(), t = token();
+  if (!url || !URL_RE.test(url) || !t) { console.log("合図：送り先・合言葉が未設定です"); return; }
+  await post(url, { token: t, beat: { at: Date.now(), ac: power.ac, battery: power.battery, browserOk, lastRunAt: lastRun ? lastRun.t : null, lastEndAt: lastEnd ? lastEnd.t : null } });
+  console.log(`合図：送りました（電源 ${power.ac === false ? "電池" : power.ac ? "AC" : "不明"}・ブラウザ ${browserOk ? "開いている" : "閉じている"}）`);
+}
+
 async function main() {
   const cmd = process.argv[2] || "show";
-  if (!["show", "send"].includes(cmd)) throw new Error("使い方：node src/status.mjs show | send");
+  if (!["show", "send", "beat"].includes(cmd)) throw new Error("使い方：node src/status.mjs show | send | beat");
   const config = JSON.parse(readFileSync(join(HERE, "config.local.json"), "utf8"));
+  if (cmd === "beat") return beat(config);
   const status = await collect(config);
   if (cmd === "show") {
     console.log(`自動化の状況（${status.bizDate}）：自動実行 ${status.mac.runsToday}回／終わった ${status.mac.finishedToday}回、作業用ブラウザ ${status.mac.browserOk ? "開いている" : "開いていない"}`);
@@ -161,11 +203,7 @@ async function main() {
   if (!URL_RE.test(url)) throw new Error("config.local.json の statusUrl が Apps Script の URL ではありません");
   const t = token();
   if (!t) { console.log("管理画面：合言葉が未設定です（node src/status-setup.mjs token）"); return; }
-  const res = await fetch(url, { method: "POST", headers: { "content-type": "text/plain;charset=utf-8" }, body: JSON.stringify({ token: t, status }), redirect: "follow", signal: AbortSignal.timeout(30000) });
-  const txt = await res.text();
-  let j = null; try { j = JSON.parse(txt); } catch {}
-  if (!j) throw new Error(`管理画面の応答を読めません（${res.status}）。Apps Script を「全員」がアクセスできる設定で公開したか確かめてください`);
-  if (!j.ok) throw new Error(`管理画面が受け取りませんでした（${j.error || "理由なし"}）`);
+  await post(url, { token: t, status });
   const msg = `管理画面：送りました（要確認 ${status.attention.length}件）`;
   console.log(msg);
   mkdirSync(OUT, { recursive: true, mode: 0o700 });

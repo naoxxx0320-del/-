@@ -77,3 +77,11 @@ test("一覧で題名を照合するときは絵文字を外す", async () => {
   assert.equal(titleKey("【新人】みかさん本日19:30〜出勤🌷"), "【新人】みかさん本日19:30〜出勤");
   assert.equal(titleKey("🌸 本日の出勤 ✨"), "本日の出勤");
 });
+
+test("夜の出勤がある日は、18時まで上限から残しておく", async () => {
+  const { nightCap } = await import("../src/news/compose.mjs");
+  assert.equal(nightCap(5, 17 * 60, { reserve: 2, hasNight: true }), 3);
+  assert.equal(nightCap(5, 18 * 60, { reserve: 2, hasNight: true }), 5);
+  assert.equal(nightCap(5, 12 * 60, { reserve: 2, hasNight: false }), 5);
+  assert.equal(nightCap(1, 12 * 60, { reserve: 2, hasNight: true }), 0);
+});

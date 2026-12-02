@@ -4,7 +4,9 @@
 //   駅ちか「即ヒメ」：即ヒメのページで45分上位表示（3枠。「必ず今から行ける女の子を設定してください」）
 //   node src/now-status.mjs plan   … 誰を入れるか表示するだけ
 //   node src/now-status.mjs run    … 入れる（どちらも時間で自動で消えるので、毎時の自動実行で入れ直す）
-// 対象：本日出勤で、今から15分以内に始まる60分以上の空きがある人（空き＝出勤表 − 予約の公開の空き状況。読めないときは何もしない）。
+// 対象：今出勤中で、今から15分以内に始まる60分以上の空きがある人（空き＝出勤表 − 予約の公開の空き状況 − 前後の準備時間。読めないときは何もしない）。
+//   満了・一時停止の印（src/full-today.mjs）の人は入れない。入れなかった人は理由を記録する（予約中・次の空きがまだ先・満了 など）。
+//   毎時7分（auto.mjs）と37分（src/half-hour.mjs）に動く。
 // 守ること：確認の小窓は「〇〇さんを〜に登録／設定しますか？」だけ承認し、それ以外（予約が入っている旨など）は断って止める。
 //   入れたあとは画面を読み直して確かめる。予約・お客様の画面には触らない。
 import { readFileSync, mkdirSync, appendFileSync } from "node:fs";
@@ -12,16 +14,34 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSource, displayNameMap } from "./source.mjs";
 import { collectShifts, bizToday } from "./shifts.mjs";
-import { freeWindows } from "./news/vacancy.mjs";
+import { nextWindow, prepOf } from "./news/vacancy.mjs";
 import { timeLabel } from "./news/compose.mjs";
-import { soonWindows } from "./estama-soku.mjs";
-import { fullNames, withoutFull } from "./full-today.mjs";
+import { marks } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(HERE, "out");
 const log = (s) => { console.log(s); mkdirSync(OUT, { recursive: true, mode: 0o700 }); appendFileSync(join(OUT, "now-status-log.txt"), `${new Date().toISOString()} ${s}\n`); };
 const pause = (page, ms) => page.waitForTimeout(ms + Math.floor(Math.random() * 400));
 export const WITHIN_MIN = 15;
+
+/** 出勤中の人ごとに、今すぐの欄に入れられるかと、その理由（通信しない）。
+ *  戻り値 [{ name, ok, reason, window }] */
+export function nowJudge({ todays, busy, midnightMs, nowMs, prepMin = 0, marks: mk = { full: [], paused: [] }, within = WITHIN_MIN }) {
+  const nowMin = (nowMs - midnightMs) / 60000;
+  const out = [];
+  for (const s of todays) {
+    if (s.start == null || s.end == null || !(nowMin >= s.start && nowMin < s.end)) continue;
+    if (out.some((o) => o.name === s.name)) continue;
+    if (mk.full.includes(s.name)) { out.push({ name: s.name, ok: false, reason: "満了の印" }); continue; }
+    if (mk.paused.includes(s.name)) { out.push({ name: s.name, ok: false, reason: "一時停止の印" }); continue; }
+    const w = nextWindow({ shift: s, busy, midnightMs, nowMs, prepMin });
+    const inBooking = (busy || []).some((b) => (String(b.th) === String(s.key) || String(b.th) === String(s.name)) && (b.s - midnightMs) / 60000 - prepMin <= nowMin && nowMin < (b.e - midnightMs) / 60000 + prepMin);
+    if (!w) { out.push({ name: s.name, ok: false, reason: "残りの出勤に60分以上の空きがない" }); continue; }
+    if (w.start > nowMin + within) { out.push({ name: s.name, ok: false, reason: `${inBooking ? "予約中。" : ""}次の空きは${timeLabel(w.start)}〜（${within}分より先）`, window: w }); continue; }
+    out.push({ name: s.name, ok: true, reason: `${timeLabel(w.start)}〜${timeLabel(w.end)} 空き`, window: w });
+  }
+  return out;
+}
 
 /** 駅ちか 即ヒメの枠の「[～ 21:52 迄]」が、今（日本時間の時計の分）から見てまだ先か */
 export function slotActive(timeText, nowClockMin) {
@@ -139,8 +159,10 @@ async function main() {
   const { readBusy } = await import("./vacancy.mjs");
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`今すぐの欄：予約の空き状況を読めないため、何もしません（${e.message}）`); return; }
-  const wins = soonWindows(withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs }), fullNames(today)), nowMin, WITHIN_MIN)
-    .filter((w) => todays.some((s) => s.name === w.name && nowMin >= s.start && nowMin < s.end));
+  const judged = nowJudge({ todays, busy, midnightMs, nowMs, prepMin: prepOf(config), marks: marks(today) });
+  const wins = judged.filter((j) => j.ok).map((j) => j.window);
+  const skipped = judged.filter((j) => !j.ok);
+  if (skipped.length) (cmd === "run" ? log : console.log)(`今すぐの欄：入れない人 ${skipped.map((j) => `${j.name}（${j.reason}）`).join("・")}`);
   if (!wins.length) { console.log("今すぐの欄：今すぐの空き（60分以上）がある人はいません"); return; }
   const { chromium } = await import("playwright");
   const b = await chromium.connectOverCDP(config.browserCdpUrl || "http://127.0.0.1:9333", { timeout: 5000 }).catch(() => null);

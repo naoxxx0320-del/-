@@ -14,10 +14,10 @@ import { fileURLToPath } from "node:url";
 import { loadSource, displayNameMap } from "./source.mjs";
 import { collectShifts, bizToday } from "./shifts.mjs";
 import { fitPost, allowedFor } from "./news/compose.mjs";
-import { freeWindows, dueSlot, vacancyPost, rxVacancyText } from "./news/vacancy.mjs";
+import { freeWindows, dueSlot, vacancyPost, rxVacancyText, prepOf } from "./news/vacancy.mjs";
 import { photoFile, padded } from "./news/photos.mjs";
 import { realtimeText, postEstamaRealtime } from "./estama-realtime.mjs";
-import { fullNames, withoutFull } from "./full-today.mjs";
+import { blockedNames, withoutFull } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = join(HERE, "..", "..");
@@ -65,7 +65,7 @@ async function main() {
   const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`空き時間の告知：予約の空き状況を読めないため、告知しません（${e.message}）`); process.exitCode = 1; return; }
-  const windows = withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs }), fullNames(today)); // 本日満了の印の人は出さない
+  const windows = withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs, prepMin: prepOf(config) }), blockedNames(today)); // 満了・一時停止の印の人は出さない
   const offers = readJSON(join(REPO, "data", "offers.json"), { items: [] }).items || [];
   const hayawari = offers.find((o) => o.id === "hayawari" && (!o.since || o.since <= today) && (!o.until || today <= o.until)) || null;
   const post = vacancyPost({ today, windows, nowMin, hayawari });

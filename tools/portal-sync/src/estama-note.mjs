@@ -128,7 +128,8 @@ async function main() {
   const cut = Date.now() - BACKLOG_DAYS * 86400e3;
   const all = (await fetchDiary(roster)).filter((d) => atMs(d.at) >= cut).sort((a, b) => (a.at < b.at ? -1 : 1));
   const posted = new Set(state.posted);
-  const todo = all.filter((d) => !posted.has(d.id));
+  const { isRetired } = await import("./retired.mjs");
+  const todo = all.filter((d) => !posted.has(d.id) && !isRetired(d.disp) && !isRetired(d.name)); // 退店した人は転載しない
   if (cmd === "plan") {
     console.log(`エステ魂 写メNote：転載予定 ${todo.length}件`);
     for (const d of todo) console.log(`  ${d.at} ${d.disp}：${noteTitle(d.text)}（写真 ${Math.min(3, d.images.length)}枚・${noteCategory(d.text) === "3" ? "出勤情報" : "日常"}）`);

@@ -124,7 +124,8 @@ async function main() {
     state.initialized = true;
   }
   const done = new Set([...state.ekichika.posted, ...state.ekichika.skipped]);
-  const todo = all.filter((d) => !done.has(d.id));
+  const { isRetired } = await import("./retired.mjs");
+  const todo = all.filter((d) => !done.has(d.id) && !isRetired(d.disp) && !isRetired(d.name)); // 退店した人の日記は転載しない
   if (cmd === "plan") {
     console.log(`駅ちか 写メ日記：転載予定 ${todo.length}件`);
     for (const d of todo) console.log(`  ${d.at} ${d.disp}：${diaryTitle(d.text)}（写真 ${d.images.length}枚）`);
