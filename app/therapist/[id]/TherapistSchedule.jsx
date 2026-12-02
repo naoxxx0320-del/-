@@ -22,7 +22,7 @@ export default function TherapistSchedule({ name, base }) {
   useEffect(() => setRows(rowsFor(name, Date.now())), [name]);
 
   return (
-    <div className="td-comment td-box">
+    <div className="td-comment td-box" id="schedule">
       <span className="tdc-corner tl" aria-hidden="true" />
       <span className="tdc-corner tr" aria-hidden="true" />
       <span className="tdc-corner bl" aria-hidden="true" />

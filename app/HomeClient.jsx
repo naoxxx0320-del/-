@@ -342,9 +342,9 @@ export default function HomeClient() {
         {/* ---------- 人気セラピストランキング（管理画面の「表示順」の上位5人。1枚ずつスライド） ---------- */}
         <RankingSlider base="" />
 
-        {/* ---------- NEW FACE（新人情報） ---------- */}
-        <div className="section-head">
-          <div className="sh-en">New Face</div>
+        {/* ---------- NEW FACE（新人情報）：アイボリーの帯・「―― 新人情報 ――」 ---------- */}
+        <div className="staff-band">
+        <div className="section-head lined">
           <h2 className="sh-jp">新人情報</h2>
         </div>
         {NEW_FACES.length > 0 ? (
@@ -355,6 +355,7 @@ export default function HomeClient() {
                   t={t}
                   href={`therapist/${t.id ?? i + 1}/`}
                   base=""
+                  hideNew
                   key={t.id ?? i}
                 />
               ))}
@@ -368,10 +369,11 @@ export default function HomeClient() {
         ) : (
           <p className="therapists-empty">新人セラピストは、決まり次第こちらでご紹介します。</p>
         )}
+        </div>
 
-        {/* ---------- SECTION HEAD + AREA BAND ---------- */}
-        <div className="section-head">
-          <div className="sh-en">Today&apos;s Therapist</div>
+        {/* ---------- SECTION HEAD + AREA BAND（本日の出勤：アイボリーの帯・「―― 本日の出勤 ――」） ---------- */}
+        <div className="staff-band">
+        <div className="section-head lined">
           <h2 className="sh-jp">本日の出勤</h2>
         </div>
         <div className="area-band">
@@ -407,6 +409,7 @@ export default function HomeClient() {
         <a className="more" href="schedule/?day=next">
           ＞ 明日以降の出勤情報を見る ＜
         </a>
+        </div>
 
         {/* ---------- CONCEPT ---------- */}
         <div className="section-head">
