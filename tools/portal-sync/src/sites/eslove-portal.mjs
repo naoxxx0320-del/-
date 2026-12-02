@@ -5,7 +5,9 @@
 // 入れ方：セルを押す → 小窓 .sch-popup の select[name=start_time] / [name=end_time] → 「決定する」(.js-deside)
 //   → 表の上の「保存する」(#js-allSend。「…の週の出勤情報を保存します。よろしいですか？」の確認が出る)。
 // 守ること：
-//  ・「出勤を入れる」と「出勤の取り消し」（オーナーが番号で個別に承認したものだけ）に対応。時間の変更は止まって知らせる。
+//  ・「出勤を入れる」「時間を変える」と「出勤の取り消し」（オーナーが番号で個別に承認したものだけ）に対応。
+//    時間の変更は、登録済みの出勤をいったん「解除する」で外してから、新しい時間で入れ直す（小窓で時間を直接変える保存の仕組みが
+//    確かめられないため）。予約（受付）が入っている日は解除の確認文が変わるので、その場合は何もせずに止まる。
 //  ・取り消しは小窓の「解除する」(.js-cancel)。エステラブが受付（予約）の有無を確かめ、なければ「解除しますか？」と聞く。
 //    受付があるときは別の確認文（「確定登録されている受付情報が確認できました」）になるので、それは断って止める（2026-12-01 確認）。
 //  ・確認画面は「出勤情報を保存します」だけ承認し、それ以外は断って止める。
@@ -77,12 +79,13 @@ export async function readCurrent(page, todayIso) {
 export async function applyChanges(page, changes, todayIso, log = () => {}) {
   if (!changes.length) return { saved: false, results: [] };
   for (const c of changes) {
-    if (c.type !== "add" && c.type !== "remove") throw new Error(`エステラブの「時間の変更」はまだ対応していません（${c.date} ${c.name}）。何も書き込まずに止めました`);
+    if (!["add", "change", "remove"].includes(c.type)) throw new Error(`エステラブでは対応していない変更です（${c.date} ${c.name}）。何も書き込まずに止めました`);
   }
-  const removes = changes.filter((c) => c.type === "remove");
-  for (const c of removes) await removeOne(page, c, todayIso, log);
-  const adds = changes.filter((c) => c.type === "add");
-  if (!adds.length) return verify(page, changes, todayIso);
+  const all = changes;
+  // 取り消しと時間の変更：まず解除する（時間の変更は、このあと新しい時間で入れ直す）
+  for (const c of changes.filter((x) => x.type === "remove" || x.type === "change")) await removeOne(page, c, todayIso, log);
+  const adds = changes.filter((c) => c.type === "add" || c.type === "change");
+  if (!adds.length) return verify(page, all, todayIso);
   changes = adds;
   await openWeek(page, todayIso);
   const dialogs = [];
@@ -136,7 +139,7 @@ export async function applyChanges(page, changes, todayIso, log = () => {}) {
   } finally {
     page.off("dialog", onDialog);
   }
-  return verify(page, [...removes, ...changes], todayIso);
+  return verify(page, all, todayIso);
 }
 
 /** 出勤を1件解除する（小窓の「解除する」→「解除しますか？」だけ承認。予約がある旨の確認は断って止める） */
