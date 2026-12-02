@@ -16,7 +16,7 @@ import RankingSlider from "./_components/RankingSlider";
 import { publicPosts, dateLabel } from "./_lib/news";
 import price from "../data/price.json";
 import offersData from "../data/offers.json";
-import { HAS_TODAY, useTodayKey, keyLabel, todayList, todayCards, SCHEDULE_UPDATED, SCHEDULE_UPDATED_AT, SCHEDULE_AREA } from "./_components/today";
+import { HAS_TODAY, useTodayKey, useNowMs, liveStatus, keyLabel, todayList, todayCards, SCHEDULE_UPDATED, SCHEDULE_UPDATED_AT, SCHEDULE_AREA } from "./_components/today";
 
 /* ---- data ---------------------------------------------------------- */
 
@@ -82,7 +82,8 @@ const STATUS_CLASS = {
 
 export default function HomeClient() {
   const todayKey = useTodayKey();
-  const THERAPISTS = HAS_TODAY ? todayCards(todayKey, rosterData) : LEGACY_THERAPISTS;
+  const nowMs = useNowMs(); // 出勤時間を過ぎた人を「受付終了」にするため（1分ごと）
+  const THERAPISTS = HAS_TODAY ? todayCards(todayKey, rosterData, nowMs) : LEGACY_THERAPISTS;
   // NEW FACE（新人情報）：管理画面で「新人」にチェックした人。並びは「表示順」→名簿の順。
   // 「本日出勤」のリボンは週間出勤表の今日の行で判定（出勤していない日は付けない）。
   const todayNames = HAS_TODAY ? new Set(todayList(todayKey).map((e) => e.name)) : null;
@@ -94,7 +95,7 @@ export default function HomeClient() {
   const todayRows = HAS_TODAY ? todayList(todayKey) : [];
   const GUIDE = HAS_TODAY
     ? todayRows.length
-      ? [{ area: SCHEDULE_AREA, list: todayRows.map((e) => ({ name: e.name, nameFull: NAME2FULL[e.name], time: e.guideTime || "", status: e.status || "" })) }]
+      ? [{ area: SCHEDULE_AREA, list: todayRows.map((e) => ({ name: e.name, nameFull: NAME2FULL[e.name], time: e.guideTime || "", status: liveStatus({ names: [e.name, NAME2FULL[e.name]], time: e.time, status: e.status || "", dayK: todayKey, todayK: todayKey, nowMs }) })) }]
       : []
     : guideData.areas;
   const GUIDE_DATE = HAS_TODAY ? keyLabel(todayKey) : guideData.date;
