@@ -176,7 +176,10 @@ async function main() {
     const now = bizMinutes();
     const cur = await estamaRead(page);
     const working = cur.rows.filter((r) => parseShift(r.shiftText));
-    const next = pickAppeal(cur.rows, { nowMin: now, done: es.done, remain: cur.remain });
+    // 本日満了の印（src/full-today.mjs）の人はアピールしない（予約が取れないため）
+    const { fullNames } = await import("./full-today.mjs");
+    const full = fullNames();
+    const next = pickAppeal(cur.rows.filter((r) => !full.includes(r.name)), { nowMin: now, done: es.done, remain: cur.remain });
     const head = `エステ魂 セラピストアピール：残り ${cur.remain}回／本日出勤 ${working.map((r) => `${r.name} ${r.shiftText}`).join("・") || "なし"}／今日アピール ${es.done.length}回`;
     if (cmd === "plan") console.log(`${head}${next ? ` … 今 ${next.name} をアピールできます` : " … 今はなし"}`);
     else if (!next) log(`${head} … 今はなし`);
