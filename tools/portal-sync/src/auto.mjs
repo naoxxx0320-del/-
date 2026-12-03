@@ -39,7 +39,7 @@ const needsLogin = (s) => /ログインしていません|作業用ブラウザ�
 async function main() {
   log(`---- 自動実行${DRY ? "（予定の表示だけ）" : ""} ----`);
   const problems = [];
-  // ⓪ ログインの確認（駅ちか・全国メンズエステランキング。切れていればキーチェーンの ID・パスワードでログインし直す）
+  // ⓪ ログインの確認（駅ちか・全国メンズエステランキング・エステ魂。切れていればキーチェーンの ID・パスワードでログインし直す）
   if (!DRY) {
     const al = run(["src/autologin.mjs"], { timeoutMs: 5 * 60e3 });
     for (const l of al.out.split("\n").filter((x) => /：/.test(x))) log(`ログイン ${l}`);
@@ -93,7 +93,7 @@ async function main() {
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);
     log(`ニュース ${site}：${n.out.split("\n").filter((l) => /：今日|止まりました/.test(l)).slice(-1)[0] || n.out.split("\n").pop()}`);
-    if (!n.ok || /止まりました/.test(n.out)) { problems.push(`${site} のニュースで止まりました`); if (needsLogin(n.out)) problems.push(`${site} にログインが必要です`); }
+    if (!n.ok || /止まりました/.test(n.out)) { problems.push(`${site} のニュースで止まりました`); if (needsLogin(site === "estama" ? n.out : n.out.split("\n").filter((l) => !/エステ魂/.test(l)).join("\n"))) problems.push(`${site} にログインが必要です`); } // 転載のためにエステ魂を読む行は、ほかのサイトのログイン切れに数えない
   }
   // ④ 上位表示
   const bo = run(["src/boost.mjs", DRY ? "plan" : "run"]);

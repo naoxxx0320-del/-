@@ -7,7 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
-for (const args of [["src/estama-gonow.mjs", "run"], ["src/now-status.mjs", "run"]]) {
+// ⓪ エステ魂のログインが切れていたら入り直す（src/autologin.mjs。キーチェーン「portal-sync-estama」が無ければ何もしない）
+for (const args of [["src/autologin.mjs", "--site", "estama"], ["src/estama-gonow.mjs", "run"], ["src/now-status.mjs", "run"]]) {
   const r = spawnSync(process.execPath, args, { cwd: HERE, encoding: "utf8", timeout: 8 * 60e3 });
   const out = `${r.stdout || ""}${r.stderr || ""}`.trim().split("\n").filter(Boolean).slice(-3).join("\n");
   console.log(`${new Date().toISOString()} ${args[0]}：${out || "（結果なし）"}`);

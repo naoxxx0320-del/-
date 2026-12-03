@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// ログインが切れていたら、Mac のキーチェーンに保存した ID・パスワードで自動でログインし直す（駅ちか・全国メンズエステランキング）。
+// ログインが切れていたら、Mac のキーチェーンに保存した ID・パスワードで自動でログインし直す（駅ちか・全国メンズエステランキング・エステ魂）。
 // ID・パスワードはキーチェーンからその場で読み、ログイン画面に入れるだけ（表示・記録・ファイル保存はしない）。
 // キーチェーンへの保存はオーナーが一度だけ行う（ターミナルで。パスワードは画面に表示されない）：
 //   security add-generic-password -U -s portal-sync-ekichika -a <駅ちかのログインID> -w
 //   security add-generic-password -U -s portal-sync-esthe-ranking -a <全国メンズエステランキングのログインID> -w
-//   node src/autologin.mjs [--site ekichika|esthe-ranking]   … ログインを確かめ、切れていればログインし直す
+//   security add-generic-password -U -s portal-sync-estama -a <エステ魂のログインメール> -w
+//   node src/autologin.mjs [--site ekichika|esthe-ranking|estama]   … ログインを確かめ、切れていればログインし直す
 import { spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync, appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,6 +24,12 @@ export const LOGIN = {
   "esthe-ranking": {
     name: "全国メンズエステランキング", check: "https://www.esthe-ranking.jp/shop/news/", login: "https://www.esthe-ranking.jp/login/",
     id: "form[action='/login/'] input[name=loginname]", pw: "form[action='/login/'] input[name=password]", submit: "form[action='/login/'] button",
+    isOut: (url) => /\/login/.test(url),
+  },
+  // エステ魂：ログイン画面は https://estama.jp/login/?r=/admin/。送信はフォームの中の「ログイン」リンク（a.send-post）
+  estama: {
+    name: "エステ魂", check: "https://estama.jp/admin/", login: "https://estama.jp/login/?r=/admin/",
+    id: "form input[name=mail]", pw: "form input[name=password]", submit: "form a.send-post",
     isOut: (url) => /\/login/.test(url),
   },
 };
