@@ -89,6 +89,10 @@ async function main() {
   const ns = run(["src/now-status.mjs", DRY ? "plan" : "run"], { timeoutMs: 8 * 60e3 });
   for (const l of ns.out.split("\n").filter((x) => /^(エステラブ|駅ちか|今すぐの欄)/.test(x)).slice(-4)) log(l);
   if (!ns.ok) problems.push("今すぐの欄（エステラブ・駅ちか）で止まりました");
+  // ③-リアルタイム エステ魂リアルタイム集客：新しい空きが出たら出す（毎時37分にも launchd から動く。11・15・19時の告知で出した空きは出さない）
+  const rw = run(["src/estama-realtime-watch.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
+  log(rw.out.split("\n").filter(Boolean).slice(-1)[0] || "リアルタイム集客（新しい空き）：（結果なし）");
+  if (!rw.ok) problems.push("エステ魂のリアルタイム集客（新しい空き）で止まりました");
   // ③' ニュース
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);
