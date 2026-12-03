@@ -7,7 +7,7 @@
 //   ・エステラブ：新着情報の「更新または上位化する」＝ニュースの投稿（src/news.mjs）で行う
 //   ・エステ魂：セラピストアピール（本日出勤の人だけ。1日3回・朝6時リセットを使い切る）。出勤のある時間帯（最初の人の出勤1時間前〜最後の人の退勤）に
 //     残り回数を均等に配り、そのとき出勤の1時間前〜退勤の人のうち、今日のアピールが少ない人（同じなら出勤の早い人）を押す。
-//   ・エステ魂：集客ワンクリックアピール（店舗情報・クーポン情報・お店体験談。各1日3回・朝6時リセット）。1日3回を 10:00〜翌5:00 に均等に配り、時間が来たら3つを1回ずつ押す
+//   ・エステ魂：集客ワンクリックアピール（店舗情報・クーポン情報・お店体験談。各1日3回・朝6時リセット）・求人ワンクリックアピール（求人情報。1日3回。2026-12-04 オーナーの指示）。1日3回を 10:00〜翌5:00 に均等に配り、時間が来たら3つを1回ずつ押す
 //     オーナーがエステ魂に電話で確認（2026-11-28）：セラピストアピール・集客ワンクリックアピール・ニュースの自動化は問題ない。
 //     禁止されているのは、IP を変えて自分のお店に何度もアクセスし表示順位を上げること（このツールはそうした操作はしない）
 //   ・全国メンズエステランキング・エステ番長：上位表示のボタンはない
@@ -118,24 +118,31 @@ async function estamaAppeal(page, row) {
 
 /** 集客ワンクリックアピール：各コンテンツの残り回数と最終アピール */
 const GUEST = [["shop", "店舗情報"], ["shop_coupon", "クーポン情報"], ["shop_exp", "お店体験談"]];
-async function estamaGuestRead(page) {
-  await page.goto("https://estama.jp/admin/guest/appeal/", { waitUntil: "load" });
+// 求人ワンクリックアピール（求人情報。1日3回・朝6時リセット。2026-12-04 オーナーの指示：求人の無料機能を自動化）
+const JOB = [["shop_job", "求人情報"]];
+const APPEALS = {
+  guest: { url: "https://estama.jp/admin/guest/appeal/", type: "guest_appeal", rows: GUEST, name: "集客ワンクリックアピール" },
+  job: { url: "https://estama.jp/admin/job/appeal/", type: "job_appeal", rows: JOB, name: "求人ワンクリックアピール" },
+};
+async function estamaGuestRead(page, kind = "guest") {
+  const A = APPEALS[kind];
+  await page.goto(A.url, { waitUntil: "load" });
   await page.waitForTimeout(2000 + Math.random() * 500);
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
-  const rows = await page.evaluate((keys) => keys.map(([key, label]) => {
-    const a = document.querySelector(`a.send-easy_post2[data-post='single_appeal_exec'][data-row='${key},guest_appeal']`);
+  const rows = await page.evaluate(([keys, type]) => keys.map(([key, label]) => {
+    const a = document.querySelector(`a.send-easy_post2[data-post='single_appeal_exec'][data-row='${key},${type}']`);
     // 回数を使い切ると「アピールする」が消えるため、行はコンテンツ名（店舗情報など）からも探す
     const row = (a && (a.closest("tr") || a.parentElement.parentElement)) || [...document.querySelectorAll("tr")].find((tr) => tr.innerText.trim().startsWith(label));
     const text = row ? row.innerText : "";
     const n = (text.match(/残り\s*(\d+)\s*回/) || [])[1];
     return { key, label, found: !!a, hasRow: !!row, remain: n != null ? Number(n) : a ? NaN : 0, last: ((text.match(/最終アピール\s*([^\n]+)/) || [])[1] || "").trim() };
-  }), GUEST);
+  }), [A.rows, A.type]);
   // 行がない・ボタンがあるのに残り回数が読めない・残りがあるのにボタンがない → 押さずに止める（使い切ってボタンが消えたのは正常）
-  for (const r of rows) if (!r.hasRow || !Number.isFinite(r.remain) || (r.remain > 0 && !r.found)) throw new Error(`エステ魂の集客ワンクリックアピール「${r.label}」を読めません。押さずに止めました`);
+  for (const r of rows) if (!r.hasRow || !Number.isFinite(r.remain) || (r.remain > 0 && !r.found)) throw new Error(`エステ魂の${A.name}「${r.label}」を読めません。押さずに止めました`);
   return rows;
 }
-async function estamaGuestPress(page, key) {
-  const link = page.locator(`a.send-easy_post2[data-post='single_appeal_exec'][data-row='${key},guest_appeal']`);
+async function estamaGuestPress(page, key, kind = "guest") {
+  const link = page.locator(`a.send-easy_post2[data-post='single_appeal_exec'][data-row='${key},${APPEALS[kind].type}']`);
   if ((await link.count()) !== 1) throw new Error("「アピールする」が見つかりません");
   const res = page.waitForResponse((r) => r.url().includes("/admin_post/single_appeal_exec"), { timeout: 20000 }).catch(() => null);
   await link.click();
@@ -191,30 +198,35 @@ async function main() {
     log(`エステ魂 セラピストアピール：${next.name}（${next.shiftText}）${ok ? "をアピールしました" : "を押しましたが残り回数が減っていません（画面で確認してください）"}（残り ${cur.remain} → ${after.remain}、最終アピール ${row ? row.last : "?"}）`);
     }
   } catch (e) { log("エステ魂 セラピストアピール：止まりました：" + e.message); process.exitCode = 1; }
-  // エステ魂 集客ワンクリックアピール（朝6時リセット＝営業日で数える。1日3回を均等に配る）
+  // エステ魂 集客ワンクリックアピール・求人ワンクリックアピール（朝6時リセット＝営業日で数える。1日3回を均等に配る）
+  for (const kind of ["guest", "job"]) {
+  const A = APPEALS[kind];
+  if (kind === "job" && (config.auto || {}).estamaJobAppeal === false) continue;
   try {
     const biz = jst(Date.now() - 6 * 3600e3).toISOString().slice(0, 10);
-    const g = ((state.estamaGuest ||= {})[biz] ||= { count: 0, quota: null });
-    const cur = await estamaGuestRead(page);
+    const stKey = kind === "guest" ? "estamaGuest" : "estamaJob";
+    const g = ((state[stKey] ||= {})[biz] ||= { count: 0, quota: null });
+    const cur = await estamaGuestRead(page, kind);
     const maxRemain = Math.max(...cur.map((r) => r.remain));
     if (g.quota == null) g.quota = g.count + maxRemain;
     const want = process.argv.includes("--now") ? g.count + 1 : allowedSoFar(g.quota, bizMinutes());
-    const head = `エステ魂 集客ワンクリックアピール：今日 ${g.count}回／残り ${cur.map((r) => `${r.label} ${r.remain}`).join("・")}`;
+    const head = `エステ魂 ${A.name}：今日 ${g.count}回／残り ${cur.map((r) => `${r.label} ${r.remain}`).join("・")}`;
     if (cmd === "plan") console.log(`${head}${g.count < want && maxRemain > 0 ? " … 今押せます" : " … 次の時間を待ちます"}`);
     else if (g.count >= want || maxRemain <= 0) log(`${head} … 今は押しません`);
     else {
       const results = [];
       for (const r of cur.filter((x) => x.remain > 0)) {
-        await page.goto("https://estama.jp/admin/guest/appeal/", { waitUntil: "load" }).catch(() => {});
+        await page.goto(A.url, { waitUntil: "load" }).catch(() => {});
         await page.waitForTimeout(1500);
-        try { await estamaGuestPress(page, r.key); results.push(r); } catch (e) { log(`エステ魂 集客ワンクリックアピール「${r.label}」：止まりました：${e.message}`); }
+        try { await estamaGuestPress(page, r.key, kind); results.push(r); } catch (e) { log(`エステ魂 ${A.name}「${r.label}」：止まりました：${e.message}`); }
       }
-      const after = await estamaGuestRead(page);
+      const after = await estamaGuestRead(page, kind);
       const ok = results.filter((r) => (after.find((a) => a.key === r.key) || {}).remain < r.remain);
       if (ok.length) g.count++;
-      log(`エステ魂 集客ワンクリックアピール：${ok.length ? `押しました（${ok.map((r) => r.label).join("・")}）` : "押しましたが残り回数が減っていません（画面で確認してください）"}（残り ${after.map((r) => `${r.label} ${r.remain}`).join("・")}、最終 ${after[0].last}）`);
+      log(`エステ魂 ${A.name}：${ok.length ? `押しました（${ok.map((r) => r.label).join("・")}）` : "押しましたが残り回数が減っていません（画面で確認してください）"}（残り ${after.map((r) => `${r.label} ${r.remain}`).join("・")}、最終 ${after[0].last}）`);
     }
-  } catch (e) { log("エステ魂 集客ワンクリックアピール：止まりました：" + e.message); process.exitCode = 1; }
+  } catch (e) { log(`エステ魂 ${A.name}：止まりました：` + e.message); process.exitCode = 1; }
+  }
   } finally {
     mkdirSync(OUT, { recursive: true, mode: 0o700 }); writeFileSync(STATE, JSON.stringify(state, null, 1));
     await page.close().catch(() => {}); await b.close().catch(() => {});

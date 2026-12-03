@@ -93,6 +93,10 @@ async function main() {
   const rw = run(["src/estama-realtime-watch.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
   log(rw.out.split("\n").filter(Boolean).slice(-1)[0] || "リアルタイム集客（新しい空き）：（結果なし）");
   if (!rw.ok) problems.push("エステ魂のリアルタイム集客（新しい空き）で止まりました");
+  // ③-求人 エステ魂リアルタイム求人（1日1回・13時以降。2026-12-04 オーナーの指示）
+  const jr = run(["src/estama-job-realtime.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
+  log(jr.out.split("\n").filter(Boolean).slice(-1)[0] || "エステ魂 リアルタイム求人：（結果なし）");
+  if (!jr.ok) problems.push("エステ魂のリアルタイム求人で止まりました");
   // ③' ニュース
   for (const site of NEWS_SITES) {
     const n = run(["src/news.mjs", DRY ? "plan" : "run", "--site", site]);
