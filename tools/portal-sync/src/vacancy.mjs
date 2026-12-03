@@ -16,7 +16,7 @@ import { collectShifts, bizToday } from "./shifts.mjs";
 import { fitPost, allowedFor } from "./news/compose.mjs";
 import { freeWindows, dueSlot, vacancyPost, rxVacancyText, prepOf } from "./news/vacancy.mjs";
 import { photoFile, padded } from "./news/photos.mjs";
-import { realtimeText, postEstamaRealtime } from "./estama-realtime.mjs";
+import { realtimeText, postEstamaRealtime, recordRealtime } from "./estama-realtime.mjs";
 import { blockedNames, withoutFull } from "./full-today.mjs";
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -123,6 +123,10 @@ async function main() {
       else {
         try {
           const r = await postEstamaRealtime(page, rt);
+          if (r.ok) { // 新しい空きの見張り（src/estama-realtime-watch.mjs）が同じ空きを2回出さないよう記録する
+            const W = await import("./estama-realtime-watch.mjs");
+            const st = W.loadRtState(); recordRealtime(W.rtDay(st, today), windows, Date.now()); W.saveRtState(st);
+          }
           log(`空き時間の告知 エステ魂 リアルタイム集客：${r.already ? "同じ題名がすでに表示中です" : r.ok ? "投稿し、表示中のメッセージで確認しました" : "投稿の操作はしましたが、表示中のメッセージで確認できません"}：${rt.title}`);
           if (!r.ok) process.exitCode = 1;
         } catch (e) { log(`空き時間の告知 エステ魂 リアルタイム集客：止まりました（${e.message.split("\n")[0]}）`); process.exitCode = 1; }

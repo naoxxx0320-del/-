@@ -1,9 +1,32 @@
-// エステ魂「リアルタイム集客」：メッセージを1件出す（空き時間の告知 src/vacancy.mjs から、11・15・19時の回に呼ぶ）
+// エステ魂「リアルタイム集客」：メッセージを1件出す
+//   ・空き時間の告知（src/vacancy.mjs）の11・15・19時の回
+//   ・新しい空きが出たとき（src/estama-realtime-watch.mjs、30分ごとに確認。2026-12-03 オーナーの指示「空きが出るたびに出す」）
 // オーナーの依頼・エステ魂に電話で確認済み（2026-12-01）。メッセージはお店のトップ・お店一覧にその日だけ表示され、登録者に通知される。
-// 通知が届くため出しすぎない：空き時間の告知と同じ回だけ（1日3回まで）。画像は「全メッセージ共通」の設定なので変えない。
+// 通知が届くため出しすぎない：同じ空きは2回出さない・前の投稿から60分あける・1日の上限（既定6回）。画像は「全メッセージ共通」の設定なので変えない。
 // 題名30字・内容300字まで。投稿後、一覧の「表示中の新着メッセージ」に題名が出ているかを確かめる。
 const pause = (page, ms) => page.waitForTimeout(ms + Math.floor(Math.random() * 400));
 export const RT_LIMITS = { title: 30, body: 300 };
+
+/** 出した空きと重ならない空き（＝新しい空き）。同じ人で時間が重なる空きは、時間が経って短くなっただけなので新しくない */
+export function newWindows(windows, posted) {
+  return (windows || []).filter((w) => !(posted || []).some((p) => p.name === w.name && p.start < w.end && w.start < p.end));
+}
+export const RT_DEFAULTS = { maxPerDay: 6, gapMin: 60 };
+/** 今出すか。day: {count, lastAt(ms), windows:[出した空き]}。理由（why）つきで返す */
+export function realtimeDue({ windows, day, nowMs, maxPerDay = RT_DEFAULTS.maxPerDay, gapMin = RT_DEFAULTS.gapMin }) {
+  const fresh = newWindows(windows, day && day.windows);
+  if (!fresh.length) return { due: false, why: (windows || []).length ? "新しい空きはありません（出した空きと同じ）" : "60分以上の空きがありません" };
+  if (((day && day.count) || 0) >= maxPerDay) return { due: false, why: `今日は上限（${maxPerDay}回）まで出しました` };
+  if (day && day.lastAt && nowMs - day.lastAt < gapMin * 60e3) return { due: false, why: `前の投稿から${gapMin}分たっていません` };
+  return { due: true, fresh };
+}
+/** 出した記録を足す */
+export function recordRealtime(day, windows, nowMs) {
+  day.count = (day.count || 0) + 1;
+  day.lastAt = nowMs;
+  day.windows = [...(day.windows || []), ...(windows || []).map((w) => ({ name: w.name, start: w.start, end: w.end }))];
+  return day;
+}
 
 /** 空き時間の告知の文章から、リアルタイム集客向けの短い文章を作る（300字まで・行の区切りで切る） */
 export function realtimeText(post) {
