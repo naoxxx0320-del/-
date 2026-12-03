@@ -26,3 +26,14 @@ test("出した記録：回数・時刻・空きを足す", () => {
   const d = recordRealtime({}, [w("みか", 1200, 1300)], 5);
   assert.deepEqual(d, { count: 1, lastAt: 5, windows: [w("みか", 1200, 1300)] });
 });
+
+import { JOB_MESSAGES, pickMessage, jobDue, bizMin } from "../src/estama-job-realtime.mjs";
+import { RT_LIMITS } from "../src/estama-realtime.mjs";
+test("リアルタイム求人：文章は題名30字・本文300字以内、日替わり、13時以降に1日1回", () => {
+  for (const m of JOB_MESSAGES) { assert.ok([...m.title].length <= RT_LIMITS.title, m.title); assert.ok([...m.body].length <= RT_LIMITS.body); assert.doesNotMatch(m.body, /万円|祝い金/); }
+  assert.notEqual(pickMessage("2026-12-04").title, pickMessage("2026-12-05").title);
+  assert.equal(jobDue({ day: "2026-12-04", nowMin: 12 * 60, done: [] }), false);
+  assert.equal(jobDue({ day: "2026-12-04", nowMin: 13 * 60, done: [] }), true);
+  assert.equal(jobDue({ day: "2026-12-04", nowMin: 25 * 60, done: ["2026-12-04"] }), false);
+  assert.equal(bizMin(Date.parse("2026-12-04T01:30:00+09:00")), 25 * 60 + 30);
+});

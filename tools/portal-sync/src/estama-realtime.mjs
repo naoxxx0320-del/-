@@ -37,12 +37,14 @@ export function realtimeText(post) {
   return { title, body: body.trim() };
 }
 
-export async function postEstamaRealtime(page, { title, body }) {
-  await page.goto("https://estama.jp/admin/guest/realtime/", { waitUntil: "load" }); await pause(page, 2500);
+/** base：集客は /admin/guest/realtime（既定）、求人は /admin/job/realtime（同じ形の画面） */
+export async function postEstamaRealtime(page, { title, body }, { base = "/admin/guest/realtime" } = {}) {
+  const LIST = `https://estama.jp${base}/`, EDIT = `https://estama.jp${base}/edit/`;
+  await page.goto(LIST, { waitUntil: "load" }); await pause(page, 2500);
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   const shown = async () => page.evaluate(() => document.body.innerText);
   if ((await shown()).includes(title)) return { ok: true, already: true };
-  await page.goto("https://estama.jp/admin/guest/realtime/edit/", { waitUntil: "load" }); await pause(page, 2500);
+  await page.goto(EDIT, { waitUntil: "load" }); await pause(page, 2500);
   const t = page.locator("input[name=title]#PostTitle"), c = page.locator("textarea[name=body]#PostContent");
   if ((await t.count()) !== 1 || (await c.count()) !== 1) throw new Error("リアルタイム集客の入力欄が見つかりません");
   await t.fill(title); await pause(page, 300);
@@ -56,6 +58,6 @@ export async function postEstamaRealtime(page, { title, body }) {
   await res; await pause(page, 3000);
   const err = await page.evaluate(() => [...document.querySelectorAll(".vali_error, .all_vali li")].map((e) => e.textContent.trim()).filter(Boolean).join(" / "));
   if (err) throw new Error(`エステ魂の入力エラー：${err}`);
-  await page.goto("https://estama.jp/admin/guest/realtime/", { waitUntil: "load" }); await pause(page, 2500);
+  await page.goto(LIST, { waitUntil: "load" }); await pause(page, 2500);
   return { ok: (await shown()).includes(title), already: false };
 }
