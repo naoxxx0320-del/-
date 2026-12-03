@@ -160,7 +160,7 @@ async function main() {
 
     for (const site of sites) {
       const day = ((state.days[site] ||= {})[today] ||= { count: 0, keys: [], rotation: 0 });
-      const hasNight = todays.some((s) => s.start != null && s.start >= 17 * 60);
+      const hasNight = base.todays.some((s) => s.start != null && s.start >= 17 * 60);
       const want = process.argv.includes("--now") ? day.count + 1 : Math.min(allowedSoFar(quota[site], nowMin), nightCap(quota[site], nowMin, { reserve: ((config.news || {}).nightReserve || NIGHT_RESERVE)[site] || 0, hasNight }));
       let remain = null;
       if (site === "ekichika") remain = await S.ekichikaRemaining(page).catch(() => null);
