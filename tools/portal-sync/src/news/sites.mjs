@@ -48,11 +48,17 @@ async function listHas(page, url, title) {
 
 // ---- エステ魂：/admin/news_edit/ → 「投稿する」（.send-post、画面の外で reCAPTCHA v3） ----
 const ESTAMA_TYPE = { vacancy: "4", shift: "4", offer: "2", coupon: "2", appeal: "0", forward: "0" };
+// 画像は「＋画像を追加する」（a.js-imgupload#news_icon_1）を押してから選ぶ。押すと、切り抜いた画像をフォームのどこに入れるかが決まる。
+// ファイル欄に直接入れると、切り抜きまでは進むがフォームに入らず、画像なしで投稿されていた（2026-12-03 に判明・修正）。
 async function estamaImage(page, file) {
-  const inp = page.locator("#news_icon_1-imgupload_imgUploadField");
-  if ((await inp.count()) !== 1) return "画像欄が見つかりません";
+  const btn = page.locator("a.js-imgupload#news_icon_1");
+  if ((await btn.count()) !== 1) return "「＋画像を追加する」が見つかりません";
+  const chooserP = page.waitForEvent("filechooser", { timeout: 10000 }).catch(() => null);
   const up = page.waitForResponse((r) => r.url().includes("/post/uptemp/"), { timeout: 30000 }).catch(() => null);
-  await inp.setInputFiles(file);
+  await btn.click();
+  const chooser = await chooserP;
+  if (!chooser) return "画像を選ぶ画面が開きません";
+  await chooser.setFiles(file);
   if (!(await up)) return "画像のアップロードの応答がありません";
   await pause(page, 1500);
   const crop = page.locator(".cropControlCrop:visible");
@@ -61,7 +67,9 @@ async function estamaImage(page, file) {
   await crop.first().click();
   if (!(await cr)) return "切り抜きの応答がありません";
   await pause(page, 1500);
-  return (await page.locator("img[src*='cropped_img']").count()) ? null : "切り抜いた画像がフォームに入りません";
+  // 送信するフォームの中に、画像（とその受け渡しの欄）が入ったかを確かめる
+  return (await page.locator("form#form-news_edit .up_items img").count()) && (await page.locator("form#form-news_edit .up_items input[name='news_icon_1-imgupload']").count())
+    ? null : "切り抜いた画像がフォームに入りません";
 }
 async function postEstama(page, post, meta = {}) {
   await page.goto("https://estama.jp/admin/news_edit/", { waitUntil: "load" }); await pause(page, 2500);
@@ -69,6 +77,8 @@ async function postEstama(page, post, meta = {}) {
   await (await one(page.locator("input[name='main[title]']"), "題名の欄")).fill(post.title); await pause(page, 300);
   await (await one(page.locator("textarea[name='main[content]']"), "本文の欄")).fill(post.body); await pause(page, 300);
   await attach(meta, (ph) => estamaImage(page, ph.square || ph.file));
+  // エステ魂のニュースは、必ず本日出勤している人の写真を付ける（2026-12-03 オーナーの指示）。付けられないときは投稿せず、次の回に回す
+  if (!meta.photo || !/^写真：/.test(meta.image || "")) throw new Error(`本日出勤している人の写真を付けられないため、投稿しませんでした（${meta.image || "本日出勤で写真のある人がいません"}）`);
   const type = page.locator(`input[type=radio][name='main[news_type]'][value='${ESTAMA_TYPE[post.type] || "0"}']`);
   if (await type.count()) await type.check({ force: true });
   const now = page.locator("input[type=radio][name='future[post]'][value='0']");

@@ -124,7 +124,8 @@ async function main() {
         const p = fitPost(post, S.LIMITS[site]);
         const chk = allowedFor(site, p);
         if (!chk.ok) { log(`${head} … 出しません（${chk.reason}）`); continue; }
-        const photoName = post.displayName || pickPhotoName(post, base.todays, day.count);
+        // エステ魂は必ず本日出勤している人の写真（臨時のお知らせの人が今日出勤していなければ、出勤している人の写真）
+        const photoName = post.displayName && (site !== "estama" || base.todays.some((s) => s.name === post.displayName)) ? post.displayName : pickPhotoName(post, base.todays, day.count);
         const pf = photoName ? photoFile(photoName, config.photoDir || join(REPO, "..", "photos")) : null;
         const imgDir = join(OUT, "news-img");
         const meta = { ownTitles: (state.titles && state.titles[site]) || [], photo: photoName && (pf || site === "ekichika") ? { name: photoName, file: pf || "(駅ちかの登録写真)", square: site === "estama" && pf ? padded(pf, "square", imgDir) : null, wide: site === "eslove" && pf ? padded(pf, "4:3", imgDir) : null } : null };
