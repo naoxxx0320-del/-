@@ -1,9 +1,11 @@
 /* 従業員紹介カード（トップ「新人情報」「本日の出勤」／セラピスト一覧／出勤情報で共用）。
-   2026-12-02 オーナーの見本に合わせてアイボリー×細い金枠に変更：
-   写真（3:4・端まで）→ 名前（明朝・濃い茶）＋線画のハート → 「27歳 / 156cm / E」→ 出勤の表示（えんじ）。
-   出勤の表示：sched があれば「● 本日 19:30〜翌1:00」（showToday=false のときは日付なしで時間だけ）＋空き状況、
+   2026-12-04 オーナーの選択「案B：ポートレート」：写真をカードいっぱいに使い、下側を暗くして
+   名前（明朝・白）→ 金の短い線 → 「27歳　156cm　E」→ 出勤の表示を写真に重ねる。細い金の内枠。
+   出勤の表示：sched があれば「● 本日 19:30〜翌1:00」のえんじの丸ラベル（showToday=false のときは時間だけ）＋空き状況、
    なければ本日出勤の人は「● 本日出勤」、それ以外は「出勤予定を見る ›」（プロフィールの出勤情報へ）。
-   hideNew：新人情報の欄では見出しで新人と分かるため、名前横の NEW を出さない。 */
+   右上に白い丸のハート（お気に入り）、左上に新人の「NEW FACE」。
+   hideNew：新人情報の欄では見出しで新人と分かるため、NEW FACE を出さない（2026-12-02 オーナーの指示）。
+   予約ボタン（出勤情報ページ）は写真の下に帯で出す。 */
 import { photoSrc } from "./photo";
 import FavoriteHeart from "./FavoriteHeart";
 import { displayName } from "./names";
@@ -48,53 +50,49 @@ export default function StaffCard({ t, href, base = "", sched, status, reserveHr
 
   return (
     <article className="staff-card">
-      {/* カード全体を覆うリンク（ハート・出勤予定リンクと入れ子にならないストレッチリンク方式） */}
-      <a className="staff-hit" href={href} aria-label={`${name} のプロフィール`} />
-
-      <div className="staff-photo" style={{ background: t.photoBg }}>
+      <div className="staff-visual" style={{ background: t.photoBg }}>
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img className="staff-photo-img" src={src} alt={name} loading="lazy" />
         ) : (
           <span className="staff-ph-dia" aria-hidden="true">◆</span>
         )}
-      </div>
+        <span className="staff-shade" aria-hidden="true" />
+        {/* カード全体を覆うリンク（ハート・出勤予定リンクと入れ子にならないストレッチリンク方式） */}
+        <a className="staff-hit" href={href} aria-label={`${name} のプロフィール`} />
+        {t.isNew && !hideNew && <span className="staff-new">NEW FACE</span>}
+        <FavoriteHeart id={t.id} name={name} />
 
-      <div className="staff-info">
-        <div className="staff-name-row">
-          <div className="staff-name">
-            <span className="staff-name-text">{name}</span>
-            {t.isNew && !hideNew && <span className="staff-new">NEW</span>}
-          </div>
-          <FavoriteHeart id={t.id} name={name} />
-        </div>
+        <div className="staff-info">
+          <div className="staff-name">{name}</div>
+          <span className="staff-rule" aria-hidden="true" />
+          {prof && <div className="staff-prof">{prof.split(" / ").join("\u3000")}</div>}
 
-        {prof && <div className="staff-prof">{prof}</div>}
-
-        <div className="staff-when">
-          {sched ? (
-            <>
+          <div className="staff-when">
+            {sched ? (
+              <>
+                <span className="staff-when-today">
+                  <span className="staff-dot" aria-hidden="true" />
+                  {showToday ? `本日 ${sched}` : sched}
+                </span>
+                {status && (
+                  <span className={`staff-status ${scls}`}>
+                    <span className="staff-status-dot" aria-hidden="true" />
+                    {status}
+                  </span>
+                )}
+              </>
+            ) : !t.absent ? (
               <span className="staff-when-today">
                 <span className="staff-dot" aria-hidden="true" />
-                {showToday ? `本日 ${sched}` : sched}
+                本日出勤
               </span>
-              {status && (
-                <span className={`staff-status ${scls}`}>
-                  <span className="staff-status-dot" aria-hidden="true" />
-                  {status}
-                </span>
-              )}
-            </>
-          ) : !t.absent ? (
-            <span className="staff-when-today">
-              <span className="staff-dot" aria-hidden="true" />
-              本日出勤
-            </span>
-          ) : (
-            <a className="staff-when-link" href={`${href}#schedule`}>
-              出勤予定を見る <span aria-hidden="true">›</span>
-            </a>
-          )}
+            ) : (
+              <a className="staff-when-link" href={`${href}#schedule`}>
+                出勤予定を見る <span aria-hidden="true">›</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
