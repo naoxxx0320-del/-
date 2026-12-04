@@ -37,7 +37,7 @@ async function main() {
   const nowMs = Date.now();
   const nowMin = Math.floor((nowMs - midnightMs) / 60000);
   const { schedule, roster } = await loadSource(config);
-  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const todays = (await import("./full-today.mjs")).applyArrivals(collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today), today); // 「出勤した」の印（出勤表より早く着いた人）
   if (!todays.some((s) => s.start != null && nowMin >= s.start - 30 && nowMin < s.end)) { console.log("即セラ：今出勤している人はいません"); return; }
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`即セラ：予約の空き状況を読めないため、オンにしません（${e.message}）`); return; }
