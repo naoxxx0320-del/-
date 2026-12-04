@@ -62,11 +62,11 @@ test("ご案内状況：今すぐ・30分以内・1時間以内・受付中・�
 test("満了と一時停止は別の印・その営業日だけ", () => {
   const f = join(mkdtempSync(join(tmpdir(), "marks-")), "m.json");
   writeFileSync(f, JSON.stringify({ date: "2026-12-02", names: ["さら"], paused: ["みか"] }));
-  assert.deepEqual(marks("2026-12-02", f), { full: ["さら"], paused: ["みか"] });
+  assert.deepEqual(marks("2026-12-02", f), { full: ["さら"], paused: ["みか"], arrived: {} });
   assert.deepEqual(blockedNames("2026-12-02", f).sort(), ["さら", "みか"].sort());
-  assert.deepEqual(marks("2026-12-03", f), { full: [], paused: [] });
+  assert.deepEqual(marks("2026-12-03", f), { full: [], paused: [], arrived: {} });
   writeFileSync(f, JSON.stringify({ date: "2026-12-02", names: ["さら"] })); // 古い形（一時停止なし）
-  assert.deepEqual(marks("2026-12-02", f), { full: ["さら"], paused: [] });
+  assert.deepEqual(marks("2026-12-02", f), { full: ["さら"], paused: [], arrived: {} });
 });
 
 test("電源の状態を読む", () => {
