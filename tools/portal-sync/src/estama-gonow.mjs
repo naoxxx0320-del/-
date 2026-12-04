@@ -52,7 +52,7 @@ async function main() {
   const midnightMs = Date.parse(today + "T00:00:00+09:00");
   const nowMin = Math.floor((Date.now() - midnightMs) / 60000);
   const { schedule, roster } = await loadSource(config);
-  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const todays = (await import("./full-today.mjs")).applyArrivals(collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today), today); // 「出勤した」の印（出勤表より早く着いた人）
   const working = todays.filter((s) => phaseOf(s, nowMin) === "now");
   if (!working.length) { console.log("ご案内状況：今出勤している人はいません"); return; }
   const state = readJSON(STATE, {});

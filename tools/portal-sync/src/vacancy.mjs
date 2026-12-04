@@ -62,7 +62,7 @@ async function main() {
   if (cmd === "run" && slot == null) { console.log("空き時間の告知：次の告知の時刻（11時・15時・19時）ではありません"); return; }
 
   const { schedule, roster } = await loadSource(config);
-  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const todays = (await import("./full-today.mjs")).applyArrivals(collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today), today); // 「出勤した」の印（出勤表より早く着いた人）
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`空き時間の告知：予約の空き状況を読めないため、告知しません（${e.message}）`); process.exitCode = 1; return; }
   const windows = withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs, prepMin: prepOf(config) }), blockedNames(today)); // 満了・一時停止の印の人は出さない

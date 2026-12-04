@@ -48,7 +48,7 @@ async function main() {
   const nowMin = Math.floor((nowMs - midnightMs) / 60000);
 
   const { schedule, roster } = await loadSource(config);
-  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const todays = (await import("./full-today.mjs")).applyArrivals(collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today), today); // 「出勤した」の印（出勤表より早く着いた人）
   let busy;
   try { busy = await readBusy(today); } catch (e) { log(`リアルタイム集客（新しい空き）：予約の空き状況を読めないため、出しません（${e.message}）`); process.exitCode = 1; return; }
   const windows = withoutFull(freeWindows({ shifts: todays, busy, midnightMs, nowMs, prepMin: prepOf(config) }), blockedNames(today));

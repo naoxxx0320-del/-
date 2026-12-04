@@ -19,3 +19,13 @@ test("本日満了の人の空きは出さない", () => {
   assert.deepEqual(withoutFull(w, ["さら"]).map((x) => x.name), ["みか"]);
   assert.equal(withoutFull(w, []).length, 2);
 });
+
+import { withArrivals } from "../src/full-today.mjs";
+test("出勤した：出勤表より早く着いた人は、その時刻から出勤中として扱う", () => {
+  const t = [{ name: "みか", start: 1170, end: 1560 }, { name: "あい", start: 720, end: 1200 }];
+  const r = withArrivals(t, { みか: 1149, あい: 800 });
+  assert.equal(r[0].start, 1149);
+  assert.equal(r[0].arrivedEarly, true);
+  assert.equal(r[1].start, 720); // 出勤表より遅い印は使わない
+  assert.deepEqual(withArrivals(t, {}), t);
+});

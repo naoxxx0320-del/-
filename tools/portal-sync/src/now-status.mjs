@@ -154,7 +154,7 @@ async function main() {
   const nowMs = Date.now();
   const nowMin = Math.floor((nowMs - midnightMs) / 60000);
   const { schedule, roster } = await loadSource(config);
-  const todays = collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today);
+  const todays = (await import("./full-today.mjs")).applyArrivals(collectShifts(schedule, displayNameMap(roster)).shifts.filter((s) => s.date === today), today); // 「出勤した」の印（出勤表より早く着いた人）
   if (!todays.some((s) => s.start != null && nowMin >= s.start && nowMin < s.end)) { console.log("今すぐの欄：今出勤している人はいません"); return; }
   const { readBusy } = await import("./vacancy.mjs");
   let busy;
