@@ -2,9 +2,10 @@
 import offers from "../../data/offers.json";
 import price from "../../data/price.json";
 
-// 日本時間の今日（YYYY-MM-DD）。公開（ビルド）時点で判定する。
+// 営業日の今日（YYYY-MM-DD・日本時間の朝6時で切り替わる）。公開（ビルド）時点で判定する。
+// 0時〜6時は前日の営業日として数える（「本日限定」の割引が深夜0時で消えないように。2026-12-05）。
 function todayJst(nowMs = Date.now()) {
-  return new Date(nowMs + 9 * 3600e3).toISOString().slice(0, 10);
+  return new Date(nowMs + 3 * 3600e3).toISOString().slice(0, 10);
 }
 
 // 実施中の割引（開始日を迎え、終了日を過ぎていないもの）
