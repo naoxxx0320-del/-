@@ -1,0 +1,73 @@
+{
+  "_説明": "店ごとに違う情報はこのファイルだけに書きます。shop.config.json という名前で写して値を入れてください。ID・パスワードは絶対に書かないでください（Mac のキーチェーンに保存します）。",
+
+  "shop": {
+    "name": "（店名）",
+    "nameKana": "（店名のよみ）",
+    "area": "（エリア名。例：〇〇駅）",
+    "access": "（例：〇〇駅〇口から徒歩〇分）",
+    "siteUrl": "（自社サイトのURL）",
+    "tel": "（公開している電話番号）",
+    "lineUrl": "（公式LINEのURL。なければ空）"
+  },
+
+  "hours": {
+    "_説明": "時刻は 24時を超える書き方（翌2:00 → 26:00）。営業日は朝6時で切り替える前提",
+    "open": "10:00",
+    "close": "29:00",
+    "receptionOpen": "09:00",
+    "receptionClose": "28:00",
+    "businessDayStartsAt": "06:00"
+  },
+
+  "booking": {
+    "prepMin": 20,
+    "slotMin": 30,
+    "webLeadMin": 30,
+    "_説明": "prepMin＝予約の前後の準備時間（分）。slotMin＝○✖の枠の長さ。webLeadMin＝WEB予約は今から何分後以降だけ受けるか"
+  },
+
+  "courses": [
+    { "label": "60分コース", "minutes": 60, "price": 0, "note": "" },
+    { "label": "90分コース", "minutes": 90, "price": 0, "note": "" }
+  ],
+
+  "offers": [
+    { "id": "shinki", "name": "新規割", "amount": 0, "courses": "全コース", "since": "YYYY-MM-DD", "until": "", "rule": "ご予約時に申告・併用不可" }
+  ],
+
+  "sources": {
+    "_説明": "Google スプレッドシートを「ウェブに公開（CSV）」したURL",
+    "scheduleCsvUrl": "",
+    "rosterCsvUrl": "",
+    "diarySourceUrl": "（写メ日記の元のサイト。なければ空）"
+  },
+
+  "portals": {
+    "_説明": "使うポータルだけ true。各サイトの1日の上限は、管理画面の表示で確かめてから入れる",
+    "estama": { "use": false, "newsPerDay": 3 },
+    "ekichika": { "use": false, "newsPerDay": 15 },
+    "esban": { "use": false, "newsPerDay": 5 },
+    "eslove": { "use": false, "newsPerDay": 10 },
+    "esthe-ranking": { "use": false, "newsPerDay": 5 },
+    "relaxi": { "use": false }
+  },
+
+  "schedule": {
+    "_説明": "Mac の定時の自動実行",
+    "hourlyAtMinute": 7,
+    "halfHourAtMinute": 37,
+    "vacancyAnnounceAt": ["11:00", "15:00", "19:00"],
+    "vacancyMinFreeMin": 60
+  },
+
+  "photoRules": {
+    "_説明": "ポータルに載せてよい写真は人が目で見て選ぶ。下着・水着・露出の多いものは不可。名前ごとに使ってよい写真のファイル名（の一部）を書く",
+    "allowed": { "（セラピスト名）": ["（写真ファイル名の一部）"] }
+  },
+
+  "monitor": {
+    "ownerEmail": "（止まったときに知らせるメールアドレス）",
+    "staleAfterMin": 15
+  }
+}
