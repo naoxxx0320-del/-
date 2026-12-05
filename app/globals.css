@@ -357,6 +357,8 @@ img {
   padding: 16px 10px;
 }
 
+/* 2026-12-05 オーナーの選択「案1：ワイン×金（今の色を磨く）」：
+   ワインの光沢＋金の二重枠、アイコンは金の丸い枠（メダリオン）、英字は金の斜体。矢印は付けない。 */
 .nav-btn {
   position: relative;
   min-width: 0;
@@ -365,28 +367,36 @@ img {
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 5px;
-  padding: 13px 4px 9px;
-  background: linear-gradient(160deg, #3d161a 0%, #200a0c 100%);
-  border: 1px solid #a9834e;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 0 14px rgba(0, 0, 0, 0.3);
+  gap: 4px;
+  padding: 12px 3px 9px;
+  background: radial-gradient(120% 90% at 50% 0%, #6b1a2b 0%, #3d0c17 55%, #26060d 100%);
+  border: 1px solid #c9a35c;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px #2a0910, inset 0 0 0 4px rgba(227, 194, 124, 0.45), 0 6px 14px rgba(40, 8, 16, 0.3);
+  text-decoration: none;
 }
 .nav-ic {
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid #d9b56c;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 240, 200, 0.18), rgba(0, 0, 0, 0.15));
 }
 .nav-ic svg {
   display: block;
+  width: 24px;
+  height: 24px;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
 }
 .nav-btn .jp {
   font-family: var(--font-serif-jp), serif;
-  font-size: clamp(10.5px, 3vw, 13px);
-  color: #f4e9d6;
-  letter-spacing: 0;
+  font-size: clamp(10px, 3vw, 12.5px);
+  font-weight: 700;
+  color: #f6ead2;
+  letter-spacing: 0.02em;
   text-align: center;
   white-space: nowrap;
   margin-top: auto;
@@ -394,7 +404,6 @@ img {
 .nav-en {
   position: relative;
   width: 100%;
-  padding: 0 13px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -402,21 +411,16 @@ img {
 }
 .nav-btn .en {
   font-family: var(--font-serif-en), serif;
+  font-style: italic;
   font-size: clamp(9px, 2.5vw, 11px);
-  letter-spacing: 0.02em;
-  color: #dcb877;
+  letter-spacing: 0.1em;
+  color: #c9a35c;
   text-align: center;
   line-height: 1.25;
   white-space: nowrap; /* 英字は常に1行（カード高さを均一・コンパクトに保つ） */
 }
 .nav-chev {
-  position: absolute;
-  right: 2px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #dcb877;
-  font-size: 14px;
-  line-height: 1;
+  display: none; /* 案1では矢印を付けない */
 }
 
 /* =========================================================
@@ -3932,14 +3936,17 @@ body.menu-open {
   margin-top: 6px;
 }
 
-/* フィルタタブ */
+/* フィルタタブ（2026-12-05 オーナーの選択「案1」：ボタンの形をやめ、文字を◆で区切って並べる。
+   選んでいるものはワインの太字＋金とワインの下線） */
 .staff-tabs {
   position: relative;
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 14px 12px;
+  gap: 0;
+  margin: 10px 12px 12px;
+  padding: 0 2px;
+  border-bottom: 1px solid rgba(181, 141, 75, 0.55);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -3948,32 +3955,52 @@ body.menu-open {
   display: none;
 }
 .staff-tabs-dia {
-  flex: 0 0 auto;
-  color: #c39a4a;
-  font-size: 16px;
+  display: none;
 }
 .staff-tab {
+  position: relative;
   flex: 0 0 auto;
   font-family: var(--font-serif-jp), serif;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  color: #7a5d2e;
-  background: linear-gradient(180deg, #fbf6ea, #efe4cd);
-  border: 1px solid #d9c398;
-  border-radius: 8px;
-  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #6b5236;
+  background: transparent;
+  border: 0;
+  padding: 11px 14px 12px;
   white-space: nowrap;
   cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.staff-tab + .staff-tab::before {
+  content: "◆";
+  position: absolute;
+  left: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 6px;
+  color: #c9a35c;
 }
 .staff-tab.on {
-  color: #f4e2b4;
-  background: linear-gradient(180deg, #7d1225, #560c19);
-  border-color: #7d1225;
-  box-shadow: 0 2px 8px rgba(90, 15, 26, 0.35);
+  color: #780f29;
+  font-weight: 800;
+}
+.staff-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #d9b56c, #780f29, #d9b56c);
 }
 .staff-tab:active {
-  transform: scale(0.97);
+  opacity: 0.7;
+}
+.staff-tab:focus-visible {
+  outline: 2px solid #780f29;
+  outline-offset: -4px;
 }
 
 /* カードグリッド */
