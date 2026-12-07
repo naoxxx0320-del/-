@@ -37,3 +37,10 @@ test("リアルタイム求人：文章は題名30字・本文300字以内、日
   assert.equal(jobDue({ day: "2026-12-04", nowMin: 25 * 60, done: ["2026-12-04"] }), false);
   assert.equal(bizMin(Date.parse("2026-12-04T01:30:00+09:00")), 25 * 60 + 30);
 });
+
+import { restoreDue } from "../src/estama-coupon-swap.mjs";
+test("本日限定に差し替えたクーポンは、翌営業日になったら戻す", () => {
+  assert.equal(restoreDue(null, "2026-12-08"), false);
+  assert.equal(restoreDue({ day: "2026-12-07" }, "2026-12-07"), false);
+  assert.equal(restoreDue({ day: "2026-12-07" }, "2026-12-08"), true);
+});

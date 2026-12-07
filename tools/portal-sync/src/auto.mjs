@@ -93,6 +93,12 @@ async function main() {
   const rw = run(["src/estama-realtime-watch.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
   log(rw.out.split("\n").filter(Boolean).slice(-1)[0] || "リアルタイム集客（新しい空き）：（結果なし）");
   if (!rw.ok) problems.push("エステ魂のリアルタイム集客（新しい空き）で止まりました");
+  // ③-クーポン 本日限定に差し替えた【早割】を、翌営業日の最初の回で元に戻す（src/estama-coupon-swap.mjs）
+  if (!DRY) {
+    const cs = run(["src/estama-coupon-swap.mjs", "auto"], { timeoutMs: 5 * 60e3 });
+    log(cs.out.split("\n").filter(Boolean).slice(-1)[0] || "エステ魂 クーポン：（結果なし）");
+    if (!cs.ok) problems.push("エステ魂のクーポン（早割）を元に戻せませんでした");
+  }
   // ③-求人 エステ魂リアルタイム求人（1日1回・13時以降。2026-12-04 オーナーの指示）
   const jr = run(["src/estama-job-realtime.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
   log(jr.out.split("\n").filter(Boolean).slice(-1)[0] || "エステ魂 リアルタイム求人：（結果なし）");
