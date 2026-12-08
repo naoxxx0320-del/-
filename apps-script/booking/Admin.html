@@ -165,6 +165,7 @@
       <button class="ptab" id="tab-pr">実績</button>
       <button class="ptab" id="tab-mb">会員</button>
       <button class="ptab" id="tab-nw">お知らせ</button>
+      <button class="ptab" id="tab-sv">アンケート</button>
     </nav>
     <span class="me" id="me"></span>
   </header>
@@ -255,6 +256,18 @@
     <main>
       <div id="mb-body"><div class="loading">読み込み中…</div></div>
       <p class="tt-hint">来店回数は直近6か月の「精算」済みのご来店（有料施術の完了）を、電話番号・メールで照合して数えます。回数の修正は、該当予約の精算を修正・取り消してください（履歴に残ります）。会員の連絡先は管理画面の中だけで扱い、外に出さないでください。</p>
+    </main>
+  </div>
+
+  <!-- お客様アンケート（サイトの /survey/）：回答の一覧とクーポン番号の確認・使用済み -->
+  <div id="page-sv" style="display:none">
+    <div class="bar">
+      <button class="ghost" id="sv-reload">更新</button>
+      <label>クーポン番号・絞り込み<input type="text" id="sv-q" placeholder="AD-XXXX-XXXX・名前・電話・セラピスト" /></label>
+    </div>
+    <main>
+      <div id="sv-body"><div class="loading">読み込み中…</div></div>
+      <p class="tt-hint">回答するとお客様の画面にクーポン番号が出ます（次回のご来店・回答日から60日以内・90分以上のコースが2,000円OFF・他の割引と併用不可・1回限り）。ご来店時に番号を確認し「使用済みにする」を押してください。期限切れ・使用済みの番号は使えません。お名前・電話番号は管理画面の中だけで扱い、外に出さないでください。</p>
     </main>
   </div>
 
@@ -458,7 +471,7 @@
       { label: "延長30分", price: 6000 },
     ];
     var STAFF_EMAIL = "<?= staffEmail ?>";
-    var APP_VERSION = "2026-12-02-1"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
+    var APP_VERSION = "2026-12-08-1"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
 
     // 画面の不具合を「読み込み中」のまま止めず、理由を表示する
     function showVerWarn(msg){ var b=document.getElementById("ver-warn"); b.innerHTML=msg; b.style.display="block"; }
@@ -802,12 +815,13 @@
 
     // ---- ページ切替 ----
     function showPage(pg){
-      ["bk","tdy","th","pr","mb","nw"].forEach(function(k){ $("page-"+k).style.display = k===pg?"block":"none"; $("tab-"+k).classList.toggle("on", k===pg); });
+      ["bk","tdy","th","pr","mb","nw","sv"].forEach(function(k){ $("page-"+k).style.display = k===pg?"block":"none"; $("tab-"+k).classList.toggle("on", k===pg); });
       if(pg==="th" && !shData) loadShifts();
       if(pg==="pr" && window.loadPayroll) window.loadPayroll(true);
       if(pg==="tdy" && window.loadToday) window.loadToday();
       if(pg==="mb" && window.loadMembers) window.loadMembers();
       if(pg==="nw" && window.loadNews) window.loadNews();
+      if(pg==="sv" && window.loadSurvey) window.loadSurvey();
     }
     $("tab-bk").onclick=function(){ showPage("bk"); };
     $("tab-th").onclick=function(){ showPage("th"); };
@@ -815,6 +829,7 @@
     $("tab-tdy").onclick=function(){ showPage("tdy"); };
     $("tab-mb").onclick=function(){ showPage("mb"); };
     $("tab-nw").onclick=function(){ showPage("nw"); };
+    $("tab-sv").onclick=function(){ showPage("sv"); };
     window.showPage=showPage;
 
     // ---- 週間出勤表 ----
@@ -1637,6 +1652,55 @@
         window.loadNews();
       }).withFailureHandler(function(e){ btn.disabled=false; btn.textContent="保存"; alert("エラー："+(e&&e.message?e.message:e)); }).adminNewsSave(p);
     };
+  })();
+  </script>
+  <script>
+  /* ===== お客様アンケート（回答の一覧・平均点・クーポン番号の使用済み） ===== */
+  (function(){
+    var sd=null;
+    function $(id){ return document.getElementById(id); }
+    function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+    function star(n){ n=Number(n)||0; return '<span style="color:#b58d4b">'+"★★★★★".slice(0,n)+'</span><span style="color:#ddd">'+"★★★★★".slice(0,5-n)+'</span>'; }
+    function today(){ var d=new Date(Date.now()-6*3600e3); var p=function(x){return String(x).padStart(2,"0");}; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+    window.loadSurvey=function(){
+      var err=function(m){ $("sv-body").innerHTML='<div class="err">'+esc(m)+'</div>'; };
+      if(typeof google.script.run.adminSurveyList!=="function"){ err("サーバー側のコード（Code.gs）にアンケートの機能がありません。Code.gs・lib.gs・Admin.html を最新に貼り替え、「新バージョン」でデプロイしてください。"); return; }
+      $("sv-body").innerHTML='<div class="loading">読み込み中…</div>';
+      google.script.run.withSuccessHandler(function(res){
+        if(!res||!res.ok){ err((res&&res.reason)||"取得に失敗しました"); return; }
+        sd=res; render();
+      }).withFailureHandler(function(e){ err(e&&e.message?e.message:e); }).adminSurveyList();
+    };
+    function render(){
+      var q=($("sv-q").value||"").trim().toLowerCase(), t=today();
+      var rows=sd.rows.filter(function(r){ return !q || [r.code,r.name,r.tel,r.therapist,r.course].join(" ").toLowerCase().indexOf(q)>=0; });
+      var h='<div><span class="stat">回答<b>'+sd.count+'</b>件</span>';
+      sd.items.forEach(function(it){ h+='<span class="stat">'+esc(it[1])+'<b>'+(sd.avg[it[0]]||"-")+'</b></span>'; });
+      h+='</div>';
+      if(!rows.length) h+='<div class="empty">'+(sd.count?"該当する回答はありません。":"まだ回答はありません。")+'</div>';
+      rows.forEach(function(r){
+        var st=r.usedAt?'<span class="pill st-cancelled">使用済み '+esc(r.usedAt)+'</span>':(r.until&&r.until<t?'<span class="pill st-cancelled">期限切れ</span>':'<span class="pill st-confirmed">未使用（'+esc(r.until)+'まで）</span>');
+        h+='<div class="card"><div class="top"><b style="letter-spacing:.06em">'+esc(r.code)+'</b> '+st+'<span style="margin-left:auto">'+esc(r.at)+'</span></div>'
+          +'<div class="meta">'+esc(r.name||"（名前なし）")+'　☎ '+esc(r.tel)+'<br>来店 '+esc(r.visitDate)+'　'+esc(r.therapist)+(r.course?'　'+esc(r.course):'')+'</div>'
+          +'<div class="meta">'+sd.items.map(function(it){ return esc(it[1])+' '+star(r.scores[it[0]]); }).join('<br>')+'</div>'
+          +'<div class="meta">また利用：'+esc(r.again)+(r.next?'　次回：'+esc(r.next):'')+(r.nps!==""?'　おすすめ度 '+esc(r.nps)+'/10':'')+(r.from?'<br>きっかけ：'+esc(r.from):'')+'</div>'
+          +(r.good?'<div class="meta">👍 '+esc(r.good)+'</div>':'')+(r.improve?'<div class="meta">🔧 '+esc(r.improve)+'</div>':'')+(r.message?'<div class="meta">💌 '+esc(r.message)+'</div>':'')
+          +(r.usedMemo?'<div class="meta">📝 '+esc(r.usedMemo)+'</div>':'')
+          +(!r.usedAt&&!(r.until&&r.until<t)?'<div class="row-actions"><button class="primary" data-use="'+esc(r.code)+'">使用済みにする</button></div>':'')
+          +'</div>';
+      });
+      $("sv-body").innerHTML=h;
+      [].forEach.call($("sv-body").querySelectorAll("[data-use]"),function(b){ b.onclick=function(){
+        var code=b.getAttribute("data-use");
+        var memo=prompt("クーポン "+code+" を使用済みにします。\nメモ（予約・コースなど。空でも可）：","");
+        if(memo===null) return;
+        b.disabled=true;
+        google.script.run.withSuccessHandler(function(r){ if(!r||!r.ok){ alert((r&&r.reason)||"できませんでした"); b.disabled=false; return; } window.loadSurvey(); })
+          .withFailureHandler(function(e){ alert(e&&e.message?e.message:e); b.disabled=false; }).adminSurveyCouponUse(code,memo);
+      }; });
+    }
+    $("sv-reload").onclick=function(){ window.loadSurvey(); };
+    $("sv-q").addEventListener("input",function(){ if(sd) render(); });
   })();
   </script>
 </body>

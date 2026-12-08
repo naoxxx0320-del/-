@@ -1279,6 +1279,8 @@ function doPost(e) {
     if (action === "shift_set") return json_(therapistShiftSet_(body));
     // ご意見フォーム（/feedback/）：店舗へメール＋「ご意見」シートに記録
     if (action === "feedback") return json_(feedbackSubmit_(body));
+    // お客様アンケート（/survey/）：回答を記録し、次回2,000円OFFのクーポン番号を発行
+    if (action === "survey") return json_(surveySubmit_(body));
 
     return json_({ ok: false, reason: "unknown action" });
   } catch (err) {
@@ -3604,11 +3606,172 @@ function feedbackSubmit_(b) {
 }
 
 
+/* ================================================================
+   お客様アンケート（サイトの /survey/。URLを知っている人だけが開くページ。2026-12-08 オーナーの指示）
+   ・回答すると、次回使える2,000円OFFのクーポン番号を1人ずつ発行して画面に出す
+     （条件：次回のご来店・回答日から60日以内・90分以上のコース・他の割引と併用不可・1回限り）
+   ・回答とクーポンは、お客様情報用のブック（ledgerBook_）の「アンケート」シートに1件1行で記録（公開ブックには書かない）
+   ・同じ電話番号・同じ来店日の回答は1回分のクーポンだけ（もう一度送ると同じ番号を返す）
+   ・管理画面の「アンケート」で回答の一覧・平均点を見て、受付でクーポン番号を「使用済み」にできる
+   ・記入内容はログに出さない。いたずら対策：隠し項目（website）・同じ内容の連続送信・短時間の大量送信を断る
+   ================================================================ */
+var SURVEY_SHEET = "アンケート";
+var SURVEY_COUPON = { amount: 2000, days: 60, minCourseMin: 90 };
+var SURVEY_SCORES = [
+  ["overall", "総合満足度"],
+  ["skill", "施術（技術・力加減）"],
+  ["manner", "接客・会話"],
+  ["room", "ルームの清潔感・雰囲気"],
+  ["reception", "受付・ご案内"],
+  ["price", "料金の満足感"],
+];
+var SURVEY_AGAIN = ["ぜひまた利用したい", "機会があれば利用したい", "わからない", "利用しないと思う"];
+var SURVEY_NEXT = ["同じセラピストを指名したい", "ほかのセラピストも試したい", "まだ決めていない"];
+var SURVEY_FROM = ["エステ魂", "駅ちか", "エステ番長", "エステラブ", "メンズエステランキング", "リラクシィ", "公式サイト", "X（旧Twitter）", "知人の紹介", "その他"];
+var SURVEY_HEAD = ["受付日時", "クーポン番号", "有効期限", "使用日", "使用メモ", "お名前", "電話番号", "来店日", "担当セラピスト", "コース"]
+  .concat(SURVEY_SCORES.map(function (x) { return x[1]; }))
+  .concat(["また利用したいか", "次回の希望", "知ったきっかけ", "おすすめ度（0〜10）", "良かった点", "改善してほしい点", "セラピストへのメッセージ"]);
+var SURVEY_COL = {}; SURVEY_HEAD.forEach(function (h, i) { SURVEY_COL[h] = i; });
+
+function surveyCellDay_(v) { return v instanceof Date ? Utilities.formatDate(v, "Asia/Tokyo", "yyyy-MM-dd") : String(v == null ? "" : v).replace(/\//g, "-"); }
+function surveyTelDigits_(v) { return String(v == null ? "" : v).replace(/[^\d]/g, "").slice(0, 15); }
+function surveyDayStr_(ms) { return Utilities.formatDate(new Date(ms), "Asia/Tokyo", "yyyy-MM-dd"); }
+/* クーポン番号：まぎらわしい文字（0/O・1/I など）を除いた英数字8桁。「AD-XXXX-XXXX」 */
+function surveyNewCode_(taken) {
+  var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (var t = 0; t < 20; t++) {
+    var u = Utilities.getUuid().replace(/-/g, ""), c = "";
+    for (var i = 0; i < 8; i++) c += A.charAt(parseInt(u.substr(i * 2, 2), 16) % A.length);
+    var code = "AD-" + c.slice(0, 4) + "-" + c.slice(4);
+    if (!taken[code]) return code;
+  }
+  throw new Error("クーポン番号を作れませんでした");
+}
+function surveyBook_() {
+  var bk = ledgerBook_();
+  var sh = bk.getSheetByName(SURVEY_SHEET);
+  if (!sh) { sh = bk.insertSheet(SURVEY_SHEET); sh.appendRow(SURVEY_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+function surveyCouponText_(code, until) {
+  return "クーポン番号 " + code + "（" + until.replace(/-/g, "/") + "まで）次回のご来店で、" + SURVEY_COUPON.minCourseMin + "分以上のコースが" + SURVEY_COUPON.amount.toLocaleString() + "円OFF。ご予約時に番号をお伝えください。他の割引との併用はできません。1回限り有効です。";
+}
+
+function surveySubmit_(b) {
+  b = b || {};
+  if (String(b.website || "").trim()) return { ok: true, code: "", until: "" }; // 自動投稿。記録しない
+  var c = feedbackClean_;
+  var name = c(b.name, 30), tel = surveyTelDigits_(b.tel), date = c(b.visitDate, 10), th = c(b.therapist, 30), course = c(b.course, 40);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, reason: "ご来店日を選んでください。" };
+  if (date > surveyDayStr_(nowMs_() + 6 * 3600e3)) return { ok: false, reason: "ご来店日が先の日付になっています。" };
+  if (!th) return { ok: false, reason: "担当セラピストを選んでください。" };
+  if (tel.length < 10 || tel.length > 11) return { ok: false, reason: "電話番号を正しく入力してください（クーポンの確認に使います）。" };
+  if (!b.agree) return { ok: false, reason: "個人情報の取り扱いに同意してください。" };
+  var r = b.scores || {}, scores = [];
+  for (var i = 0; i < SURVEY_SCORES.length; i++) {
+    var v = Number(r[SURVEY_SCORES[i][0]]);
+    if (!(v >= 1 && v <= 5 && Math.floor(v) === v)) return { ok: false, reason: SURVEY_SCORES[i][1] + "の評価を選んでください。" };
+    scores.push(v);
+  }
+  var again = SURVEY_AGAIN.indexOf(b.again) >= 0 ? b.again : "";
+  if (!again) return { ok: false, reason: "また利用したいかを選んでください。" };
+  var next = SURVEY_NEXT.indexOf(b.next) >= 0 ? b.next : "";
+  var from = (Array.isArray(b.from) ? b.from : []).filter(function (x) { return SURVEY_FROM.indexOf(x) >= 0; }).join("・");
+  var nps = b.nps === "" || b.nps == null ? "" : Number(b.nps);
+  if (nps !== "" && !(nps >= 0 && nps <= 10 && Math.floor(nps) === nps)) nps = "";
+  var good = c(b.good, 1000), improve = c(b.improve, 1000), msg = c(b.message, 500);
+
+  var cache = CacheService.getScriptCache();
+  var count = Number(cache.get("sv:count") || 0);
+  if (count >= 30) return { ok: false, reason: "ただいま送信が混み合っています。時間をおいてもう一度お試しください。" };
+
+  var res = withLock_(function () {
+    var sh = surveyBook_();
+    var rows = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, SURVEY_HEAD.length).getValues() : [];
+    var taken = {};
+    for (var k = 0; k < rows.length; k++) {
+      var code0 = String(rows[k][SURVEY_COL["クーポン番号"]]);
+      taken[code0] = 1;
+      // 同じ電話番号・同じ来店日なら、前に発行した番号を返す（1回のご来店に1枚）
+      if (surveyTelDigits_(rows[k][SURVEY_COL["電話番号"]]) === tel && surveyCellDay_(rows[k][SURVEY_COL["来店日"]]) === date) {
+        return { code: code0, until: surveyCellDay_(rows[k][SURVEY_COL["有効期限"]]), duplicate: true };
+      }
+    }
+    var code = surveyNewCode_(taken);
+    var until = surveyDayStr_(nowMs_() + SURVEY_COUPON.days * 86400000);
+    var now = Utilities.formatDate(new Date(nowMs_()), "Asia/Tokyo", "yyyy/MM/dd HH:mm");
+    // 日付・電話番号は文字列のまま保存する（' を付けないと、シートが日付・数値に変えてしまう）
+    var row = [now, code, "'" + until, "", "", name, "'" + tel, "'" + date, th, course].concat(scores).concat([again, next, from, nps, good, improve, msg]);
+    sh.appendRow(row.map(function (x) { return typeof x !== "string" || x.charAt(0) === "'" ? x : safeCell_(x); })); // 点数は数のまま
+    return { code: code, until: until, duplicate: false, now: now };
+  });
+
+  if (!res.duplicate) {
+    var lines = ["サイトの「お客様アンケート」に回答が届きました（クーポンを発行しました）。", "", "受付日時：" + res.now, "クーポン番号：" + res.code + "（" + res.until + "まで）",
+      "来店日：" + date, "担当セラピスト：" + th, "コース：" + (course || "（未選択）"), ""];
+    for (var j = 0; j < SURVEY_SCORES.length; j++) lines.push(SURVEY_SCORES[j][1] + "：" + scores[j] + " / 5");
+    lines.push("また利用したいか：" + again, "次回の希望：" + (next || "（未選択）"), "知ったきっかけ：" + (from || "（未選択）"), "おすすめ度：" + (nps === "" ? "（未選択）" : nps + " / 10"),
+      "", "良かった点：", good || "（未記入）", "", "改善してほしい点：", improve || "（未記入）", "", "セラピストへのメッセージ：", msg || "（未記入）",
+      "", "※お名前・電話番号は「" + SURVEY_SHEET + "」シートと管理画面の「アンケート」でご確認ください。");
+    sendMail_(storeEmail_(), "【アンケート】" + th + "／来店日 " + date + "／総合 " + scores[0], lines.join("\n"), { noLogBody: true });
+    cache.put("sv:count", String(count + 1), 600);
+  }
+  return { ok: true, code: res.code, until: res.until, duplicate: res.duplicate, amount: SURVEY_COUPON.amount, minCourseMin: SURVEY_COUPON.minCourseMin };
+}
+
+/* 管理画面：回答の一覧（新しい順）と平均点。お客様の連絡先は管理画面の中だけで扱う */
+function adminSurveyList() {
+  requireStaff_();
+  var bk = ledgerBook_(), sh = bk.getSheetByName(SURVEY_SHEET);
+  if (!sh || sh.getLastRow() < 2) return jsonSafe_({ ok: true, rows: [], avg: {}, count: 0, items: SURVEY_SCORES });
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  var vals = sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getValues();
+  var col = function (h) { return head.indexOf(h); };
+  var fmt = function (v) { return v instanceof Date ? Utilities.formatDate(v, "Asia/Tokyo", "yyyy/MM/dd HH:mm") : String(v == null ? "" : v); };
+  var day = function (v) { return v instanceof Date ? Utilities.formatDate(v, "Asia/Tokyo", "yyyy-MM-dd") : String(v == null ? "" : v).replace(/\//g, "-"); };
+  var sum = {}, n = 0;
+  var rows = vals.map(function (v, i) {
+    var o = { row: i + 2, at: fmt(v[col("受付日時")]), code: fmt(v[col("クーポン番号")]), until: day(v[col("有効期限")]), usedAt: fmt(v[col("使用日")]), usedMemo: fmt(v[col("使用メモ")]),
+      name: fmt(v[col("お名前")]), tel: fmt(v[col("電話番号")]), visitDate: day(v[col("来店日")]), therapist: fmt(v[col("担当セラピスト")]), course: fmt(v[col("コース")]), scores: {} };
+    SURVEY_SCORES.forEach(function (s) { var x = Number(v[col(s[1])]); o.scores[s[0]] = x; if (x) sum[s[0]] = (sum[s[0]] || 0) + x; });
+    ["また利用したいか", "次回の希望", "知ったきっかけ", "おすすめ度（0〜10）", "良かった点", "改善してほしい点", "セラピストへのメッセージ"].forEach(function (h, k) {
+      o[["again", "next", "from", "nps", "good", "improve", "message"][k]] = fmt(v[col(h)]);
+    });
+    n++;
+    return o;
+  }).reverse();
+  var avg = {}; SURVEY_SCORES.forEach(function (s) { avg[s[0]] = n ? Math.round((sum[s[0]] || 0) / n * 10) / 10 : 0; });
+  return jsonSafe_({ ok: true, rows: rows, avg: avg, count: n, items: SURVEY_SCORES });
+}
+
+/* 管理画面：クーポン番号を使用済みにする（期限切れ・使用済みは断る）。memo に予約IDやコースを残せる */
+function adminSurveyCouponUse(code, memo) {
+  var staff = requireStaff_();
+  code = String(code || "").trim().toUpperCase();
+  return withLock_(function () {
+    var bk = ledgerBook_(), sh = bk.getSheetByName(SURVEY_SHEET);
+    if (!sh || sh.getLastRow() < 2) return { ok: false, reason: "クーポンが見つかりません。" };
+    var vals = sh.getRange(2, 1, sh.getLastRow() - 1, SURVEY_HEAD.length).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][SURVEY_COL["クーポン番号"]]).toUpperCase() !== code) continue;
+      if (String(vals[i][SURVEY_COL["使用日"]])) return { ok: false, reason: "このクーポンはすでに使用済みです（" + vals[i][SURVEY_COL["使用日"]] + "）。" };
+      var until = surveyCellDay_(vals[i][SURVEY_COL["有効期限"]]);
+      var today = surveyDayStr_(nowMs_() - 6 * 3600e3);
+      if (until && until < today) return { ok: false, reason: "有効期限（" + until + "）を過ぎています。" };
+      var now = Utilities.formatDate(new Date(nowMs_()), "Asia/Tokyo", "yyyy/MM/dd HH:mm");
+      sh.getRange(i + 2, SURVEY_COL["使用日"] + 1, 1, 2).setValues([[now, safeCell_(String(memo || "").slice(0, 100))]]);
+      logHistory_("", staff, "COUPON_USE", { code: code }, { usedAt: now });
+      return { ok: true, usedAt: now };
+    }
+    return { ok: false, reason: "クーポン番号が見つかりません。" };
+  });
+}
+
 /* ---------- 版の確認（貼り替え漏れ・途中で切れたコピーの検出用） ----------
    管理画面（Admin.html）は開いたときにこの版を確認し、Code.gs / lib.gs が古い・途中までしか
    貼られていない場合に警告を出す。※必ずファイルの「最後」に置く（途中で切れると無くなるので検出できる）。
    コードを変更したら Admin.html の APP_VERSION・lib.gs の LIB_VERSION と一緒に上げる。 */
-var CODE_VERSION = "2026-12-02-1";
+var CODE_VERSION = "2026-12-08-1";
 function adminVersion() {
   return { code: CODE_VERSION, lib: typeof LIB_VERSION === "undefined" ? "" : LIB_VERSION };
 }

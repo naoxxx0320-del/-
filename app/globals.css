@@ -7102,3 +7102,54 @@ body:has(.rec-page) .aichat-fab {
 .rkg-dot.on { width: 22px; border-radius: 6px; background: var(--gold); }
 .rkg-count { text-align: center; margin: 6px 0 0; font-family: var(--font-serif-en), serif; font-size: 15px; letter-spacing: 0.1em; color: var(--gold-deep); }
 @media (prefers-reduced-motion: reduce) { .rkg-track { scroll-behavior: auto; } .rkg-card, .rkg-dot { transition: none; } }
+
+/* =========================================================
+   お客様アンケート（/survey/）：ご意見フォームの見た目（.fb-*）に、星の評価とクーポン券を足す
+   ========================================================= */
+.sv-sec {
+  margin: 26px 0 14px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d9c29a;
+  font-family: var(--font-serif-jp), serif;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: #780f29;
+}
+.sv-sec:first-of-type { margin-top: 0; }
+.sv-stars { display: flex; align-items: center; gap: 2px; }
+.sv-star {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 30px;
+  line-height: 1;
+  color: #ddd3c2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sv-star.on { color: #c9a04f; }
+.sv-star:focus-visible { outline: 2px solid #780f29; outline-offset: -4px; border-radius: 50%; }
+.sv-star-n { margin-left: 8px; font-size: 12px; color: #8a7c64; }
+.sv-checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+.sv-note { display: block; margin-top: 6px; font-size: 12px; color: #8a7c64; line-height: 1.6; }
+.sv-agree { margin: 6px 0 18px; font-size: 13px; line-height: 1.7; align-items: flex-start; }
+.sv-done { text-align: center; }
+.sv-coupon {
+  margin: 18px auto 14px;
+  max-width: 320px;
+  padding: 18px 14px 16px;
+  border-radius: 10px;
+  background: radial-gradient(120% 90% at 50% 0%, #6b1a2b 0%, #3d0c17 60%, #26060d 100%);
+  border: 1px solid #c9a35c;
+  box-shadow: inset 0 0 0 4px #2a0910, inset 0 0 0 5px rgba(227, 194, 124, 0.5), 0 10px 22px rgba(40, 8, 16, 0.3);
+  color: #f6ead2;
+}
+.sv-coupon-h { font-family: var(--font-serif-en), serif; font-style: italic; letter-spacing: 0.25em; font-size: 12px; color: #d9b56c; }
+.sv-coupon-amt { margin-top: 6px; font-family: var(--font-serif-jp), serif; font-size: 40px; font-weight: 800; color: #f3d790; line-height: 1.1; }
+.sv-coupon-amt small { font-size: 18px; margin-left: 4px; }
+.sv-coupon-code { margin: 10px auto 6px; display: inline-block; padding: 6px 14px; border: 1px dashed #d9b56c; border-radius: 6px; font: 700 20px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; color: #fff; }
+.sv-coupon-until { font-size: 13px; color: #e9dcc4; }
+.sv-rules { margin: 0 auto 16px; max-width: 340px; padding-left: 1.2em; text-align: left; font-size: 13px; line-height: 1.8; color: #3a2d1c; }
