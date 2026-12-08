@@ -102,7 +102,6 @@ export default function SurveyForm({ therapists, courses }) {
           <li>次回のご来店で、{r.minCourseMin || 90}分以上のコースにご利用いただけます</li>
           <li>ご予約時に「アンケートのクーポン」とクーポン番号をお伝えください</li>
           <li>他の割引との併用はできません。1回限り有効です</li>
-          <li>指名料・オプション・延長は対象外です</li>
         </ul>
         {r.duplicate && <p className="fb-lead">※このご来店分のクーポンは発行済みのため、同じ番号を表示しています。</p>}
         <a className="fb-back" href="../">トップへ</a>
