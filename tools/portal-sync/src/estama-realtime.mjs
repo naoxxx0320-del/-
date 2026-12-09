@@ -37,12 +37,19 @@ export function realtimeText(post) {
   return { title, body: body.trim() };
 }
 
+/** 画面の文章のうち「表示中のメッセージ」の部分だけ（下の「通知したメッセージの履歴」は含めない）。
+ *  履歴まで見ると、前の日に同じ題名で出したものを「表示中」と取り違えて投稿しない（2026-12-09 に発生）。 */
+export function shownPart(text) {
+  const s = String(text || ""), i = s.indexOf("通知したメッセージの履歴");
+  return i >= 0 ? s.slice(0, i) : s;
+}
+
 /** base：集客は /admin/guest/realtime（既定）、求人は /admin/job/realtime（同じ形の画面） */
 export async function postEstamaRealtime(page, { title, body }, { base = "/admin/guest/realtime" } = {}) {
   const LIST = `https://estama.jp${base}/`, EDIT = `https://estama.jp${base}/edit/`;
   await page.goto(LIST, { waitUntil: "load" }); await pause(page, 2500);
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
-  const shown = async () => page.evaluate(() => document.body.innerText);
+  const shown = async () => shownPart(await page.evaluate(() => document.body.innerText));
   if ((await shown()).includes(title)) return { ok: true, already: true };
   await page.goto(EDIT, { waitUntil: "load" }); await pause(page, 2500);
   const t = page.locator("input[name=title]#PostTitle"), c = page.locator("textarea[name=body]#PostContent");

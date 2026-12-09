@@ -1,7 +1,7 @@
 // エステ魂リアルタイム集客：新しい空きが出たときだけ出す
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newWindows, realtimeDue, recordRealtime } from "../src/estama-realtime.mjs";
+import { newWindows, realtimeDue, recordRealtime, shownPart } from "../src/estama-realtime.mjs";
 
 const w = (name, start, end) => ({ name, start, end });
 
@@ -43,4 +43,11 @@ test("本日限定に差し替えたクーポンは、翌営業日になった�
   assert.equal(restoreDue(null, "2026-12-08"), false);
   assert.equal(restoreDue({ day: "2026-12-07" }, "2026-12-07"), false);
   assert.equal(restoreDue({ day: "2026-12-07" }, "2026-12-08"), true);
+});
+
+test("リアルタイム集客：表示中の判定に履歴を含めない", () => {
+  const page = "表示中の新着メッセージ\n【本日の空き】めぐみ 19:40〜\n削除\n通知したメッセージの履歴(最大10件)\n【本日限定】全コース4,000円OFF";
+  assert.ok(shownPart(page).includes("【本日の空き】めぐみ"));
+  assert.ok(!shownPart(page).includes("4,000円OFF"));
+  assert.equal(shownPart("履歴の見出しがない画面"), "履歴の見出しがない画面");
 });
