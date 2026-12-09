@@ -103,10 +103,18 @@ async function metrics() {
 const PROMPTS = join(HERE, "pdca");
 const fill = (t, vars) => t.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? "");
 
+/** 自動で動かすための Claude の鍵（「毎日のPDCAのClaudeを設定.command」でキーチェーン「portal-sync-claude」に保存）。表示・記録はしない */
+function claudeToken() {
+  if (process.platform !== "darwin") return null;
+  const r = spawnSync("/usr/bin/security", ["find-generic-password", "-s", "portal-sync-claude", "-w"], { encoding: "utf8" });
+  return r.status === 0 ? r.stdout.replace(/\n$/, "") : null;
+}
+
 function claude(bin, prompt, { tools, maxTurns, timeoutMs, addDirs = [] }) {
   const nodeDir = dirname(process.execPath);
+  const token = claudeToken();
   const args = ["-p", prompt, "--allowedTools", tools.join(","), "--max-turns", String(maxTurns), "--output-format", "text", ...addDirs.flatMap((d) => ["--add-dir", d])];
-  const r = spawnSync(bin, args, { cwd: REPO, encoding: "utf8", timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, PATH: `${nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ""}` } });
+  const r = spawnSync(bin, args, { cwd: REPO, encoding: "utf8", timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, ...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}), PATH: `${nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ""}` } });
   return { ok: r.status === 0, out: (r.stdout || "").trim(), err: (r.stderr || "").trim().slice(-500), timedOut: !!(r.error && /ETIMEDOUT/.test(String(r.error.code))) };
 }
 
@@ -140,6 +148,7 @@ async function main() {
   // ② 振り返りと改善：ウェブは読めない。任された範囲だけ実行し、ほかは提案。結果は Claude が DIR に書く
   const r2 = claude(bin, act, { tools: ["Read", "Glob", "Grep", "Write", "Edit", "Bash(node:*)", "Bash(pgrep:*)", "Bash(date:*)", "Bash(ls:*)"], maxTurns: 120, timeoutMs: 75 * 60e3, addDirs: [DIR, join(REPO, "..", "investigate"), join(REPO, "..", "photos")] });
   const report = join(DIR, `${today}.md`);
+  for (const r of [r1, r2]) if (/Failed to authenticate|auth login|setup-token/.test(r.err + r.out)) problems.push("Claude のログインが切れています（デスクトップの portal-sync「毎日のPDCAのClaudeを設定.command」を開いてください）");
   if (!r2.ok) { problems.push(`振り返りと改善で止まりました${r2.timedOut ? "（時間切れ）" : ""}`); log(`② 振り返りと改善：止まりました ${r2.timedOut ? "時間切れ" : r2.err}`); }
   else log(`② 振り返りと改善：終わりました${existsSync(report) ? `（${report}）` : "（振り返りのファイルがありません）"}`);
   if (r2.ok && !existsSync(report)) problems.push("振り返りのファイルができていません");
