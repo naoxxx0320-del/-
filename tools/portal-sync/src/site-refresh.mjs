@@ -26,13 +26,23 @@ async function fullInput() {
   } catch { return ""; }
 }
 
+/** 本日限定の割引（src/promo.mjs が出したとき）を「YYYY-MM-DD|4000」で渡す（サイトの割引ページに載せるため）。出していなければ空 */
+async function promoInput() {
+  try {
+    const { siteInput, STATE } = await import("./promo.mjs");
+    const { bizToday } = await import("./shifts.mjs");
+    const { readFileSync } = await import("node:fs");
+    return siteInput(JSON.parse(readFileSync(STATE, "utf8")), bizToday());
+  } catch { return ""; }
+}
+
 async function main() {
   const t = process.platform === "darwin" ? token() : null;
   if (!t) { console.log("サイトの組み立て直し：GitHub のトークンが未設定のため呼び出していません（キーチェーン「portal-sync-github」）"); return; }
   const res = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${WORKFLOW}/dispatches`, {
     method: "POST",
     headers: { Authorization: `Bearer ${t}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "portal-sync" },
-    body: JSON.stringify({ ref: "main", inputs: { full_today: await fullInput() } }),
+    body: JSON.stringify({ ref: "main", inputs: { full_today: await fullInput(), promo_today: await promoInput() } }),
     signal: AbortSignal.timeout(20000),
   });
   if (res.status === 204) console.log("サイトの組み立て直し：呼び出しました");

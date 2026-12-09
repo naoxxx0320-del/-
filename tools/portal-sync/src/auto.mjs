@@ -99,6 +99,10 @@ async function main() {
     log(cs.out.split("\n").filter(Boolean).slice(-1)[0] || "エステ魂 クーポン：（結果なし）");
     if (!cs.ok) problems.push("エステ魂のクーポン（早割）を元に戻せませんでした");
   }
+  // ③-割引 オーナー代行：夕方（17〜19時）の最初の回で、今夜の空きが多ければ本日限定 4,000円OFF を出す（src/promo.mjs。2026-12-09 オーナーの指示）
+  const pr = run(["src/promo.mjs", DRY ? "plan" : "run"], { timeoutMs: 25 * 60e3 });
+  for (const l of pr.out.split("\n").filter((x) => /^本日限定の割引|^  /.test(x)).slice(0, 8)) log(l);
+  if (!pr.ok) problems.push("本日限定の割引（自動）で止まったところがあります");
   // ③-求人 エステ魂リアルタイム求人（1日1回・13時以降。2026-12-04 オーナーの指示）
   const jr = run(["src/estama-job-realtime.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
   log(jr.out.split("\n").filter(Boolean).slice(-1)[0] || "エステ魂 リアルタイム求人：（結果なし）");
