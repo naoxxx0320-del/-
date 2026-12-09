@@ -19,6 +19,9 @@ test("本文：<br /> は改行、タグは外し、文字参照を戻す", () =
 
 test("名前の照合：02 の名前（絵文字つき）→ 在籍表の name（表示名が違う人も）", () => {
   assert.equal(bareName("さら💎"), "さら");
+  assert.equal(bareName("めぐみ💎AROMA  DIAMOND"), "めぐみ"); // 02 の名前に店名を付けている人（2026-12-09）
+  assert.equal(bareName("めぐみ@アロマダイヤモンド"), "めぐみ");
+  assert.equal(bareName("【aroma diamond】ここあ"), "ここあ");
   assert.equal(matchTherapist({ author_name: "ななお", username: "nanao_kameido" }, roster), "りん");
   assert.equal(matchTherapist({ author_name: "かのん💎" }, roster), "かのん");
   assert.equal(matchTherapist({ author_name: "さくら" }, roster), null);
