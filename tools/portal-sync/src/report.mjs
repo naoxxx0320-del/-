@@ -24,7 +24,7 @@ const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").
 const sum = (o, days) => days.reduce((a, d) => a + (Number.isFinite(o[d]) ? o[d] : 0), 0);
 const has = (o, days) => days.some((d) => Number.isFinite(o[d]));
 
-async function collectWeb(page, days) {
+export async function collectWeb(page, days) {
   const r = { estama: {}, estamaRank: null, ekichika: {}, esloveTaps: null, rx: {}, errors: [] };
   const go = async (u) => { await page.goto(u, { waitUntil: "load", timeout: 45000 }); await page.waitForTimeout(2500); };
   const rows = () => page.evaluate(() => [...document.querySelectorAll("table tr")].map((tr) => [...tr.cells].map((c) => c.innerText.trim())));
@@ -45,7 +45,7 @@ async function collectWeb(page, days) {
   return r;
 }
 
-async function collectBookings(config, days) {
+export async function collectBookings(config, days) {
   const cfg = readJSON(join(REPO, "data", "reserve-config.json"), {});
   const api = String(cfg.apiV2 || "").trim();
   const out = {};
@@ -65,7 +65,7 @@ async function collectBookings(config, days) {
   return { book: out, shiftMin };
 }
 
-function activity(days) {
+export function activity(days) {
   const [from, to] = [days[0], days[days.length - 1]];
   const L = (f) => readText(join(OUT, f));
   const news = L("news-log.txt");

@@ -9,6 +9,7 @@
 //   ・jp.aromadiamond.portal-auto   ：1時間ごと（毎時7分）に src/auto.mjs を実行する
 //   ・jp.aromadiamond.portal-gonow  ：毎時37分に src/half-hour.mjs（エステ魂のご案内状況と、エステラブ・駅ちかの今すぐ欄を30分ごとにするため）
 //   ・jp.aromadiamond.portal-beat   ：5分ごとに src/status.mjs beat（生きている合図と電源の状態を管理画面へ。止まったら Google からメール）
+//   ・jp.aromadiamond.pdca          ：毎朝10:43に src/pdca.mjs run（毎日の数字・調査・振り返り・改善。Mac の Claude Code を使う）
 //   node src/install-auto.mjs install --only <ラベル> … その1つだけ登録し直す
 // 記録：tools/portal-sync/out/launchd-*.log
 import { writeFileSync, mkdirSync, existsSync, unlinkSync } from "node:fs";
@@ -40,6 +41,11 @@ const JOBS = {
   "jp.aromadiamond.portal-beat": {
     args: [NODE, join(HERE, "src", "status.mjs"), "beat"],
     extra: "<key>StartInterval</key><integer>300</integer>\n  <key>RunAtLoad</key><true/>",
+  },
+  // 毎日のPDCA（2026-12-09 オーナーの指示「絶対にPDCAを回して、人気店になるための調査を毎日して」）。毎朝10:43（毎時7分・37分の自動実行と重ならない時間）
+  "jp.aromadiamond.pdca": {
+    args: [NODE, join(HERE, "src", "pdca.mjs"), "run"],
+    extra: "<key>StartCalendarInterval</key><dict><key>Hour</key><integer>10</integer><key>Minute</key><integer>43</integer></dict>",
   },
 };
 // --only <ラベル>：その1つだけ登録し直す（作業用ブラウザを開き直さないため）
