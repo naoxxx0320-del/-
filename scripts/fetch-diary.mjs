@@ -37,9 +37,12 @@ export function toPlainText(html) {
     .trim();
 }
 
-/** 名前の比較用：絵文字・記号・空白を外す */
+/** 名前の比較用：絵文字・記号・空白と、名前に付けた店名（「めぐみ💎AROMA DIAMOND」など。2026-12-09）を外す */
 export function bareName(s) {
-  return String(s || "").replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\s💎♡]/gu, "").trim();
+  return String(s || "")
+    .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\s💎♡]/gu, "")
+    .replace(/[@＠/／|｜【】\[\]()（）-]*(AROMA\s*DIAMOND|アロマダイヤモンド|アロマダイアモンド)[@＠/／|｜【】\[\]()（）-]*/gi, "")
+    .trim();
 }
 
 /** 02 のユーザー名 → 在籍表の name（schedule・予約の照合に使う名前）。見つからなければ null */
