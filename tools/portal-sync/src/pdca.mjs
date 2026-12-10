@@ -3,6 +3,7 @@
 // 毎朝 launchd（jp.aromadiamond.pdca・10:43）から動く。Mac の Claude Code（Claude アプリに入っているもの。ログイン済み）を使う。
 //   node src/pdca.mjs metrics … 毎日の数字だけ集める（各サイトの順位・アクセス、予約の件数と埋まり具合、投稿・割引の記録）→ out/pdca/metrics.json
 //   node src/pdca.mjs plan    … 使う Claude Code の場所と、指示文を表示するだけ（Claude は動かさない）
+//   node src/pdca.mjs check   … Claude が自動で動けるか（ログイン・鍵）だけ確かめる
 //   node src/pdca.mjs run     … 数字 → ① 調査（Claude：ウェブを読むだけ。書き込み・操作はできない）→ ② 振り返りと改善（Claude：ウェブは読めない）
 // 調査と改善を分けるのは、ウェブのページに書かれた指示（なりすまし）が、投稿や操作に直接届かないようにするため。
 // 任された範囲（docs/portal-sync/owner-mode.md）だけ実行し、それ以外は提案にする。報告は問題・相談があるときだけ Mac に通知。
@@ -113,9 +114,10 @@ function claudeToken() {
 function claude(bin, prompt, { tools, maxTurns, timeoutMs, addDirs = [] }) {
   const nodeDir = dirname(process.execPath);
   const token = claudeToken();
-  const args = ["-p", prompt, "--allowedTools", tools.join(","), "--max-turns", String(maxTurns), "--output-format", "text", ...addDirs.flatMap((d) => ["--add-dir", d])];
+  const args = ["-p", prompt, ...(tools.length ? ["--allowedTools", tools.join(",")] : []), "--max-turns", String(maxTurns), "--output-format", "text", ...addDirs.flatMap((d) => ["--add-dir", d])];
   const r = spawnSync(bin, args, { cwd: REPO, encoding: "utf8", timeout: timeoutMs, maxBuffer: 20 * 1024 * 1024, env: { ...process.env, ...(token ? { CLAUDE_CODE_OAUTH_TOKEN: token } : {}), PATH: `${nodeDir}:/usr/bin:/bin:/usr/sbin:/sbin:${process.env.PATH || ""}` } });
-  return { ok: r.status === 0, out: (r.stdout || "").trim(), err: (r.stderr || "").trim().slice(-500), timedOut: !!(r.error && /ETIMEDOUT/.test(String(r.error.code))) };
+  const err = [(r.stderr || "").trim(), r.status !== 0 ? (r.stdout || "").trim() : "", r.error ? String(r.error.code || r.error.message) : ""].filter(Boolean).join(" / ").replace(/sk-ant-[\w-]+/g, "（鍵）").slice(-500);
+  return { ok: r.status === 0, out: (r.stdout || "").trim(), err, timedOut: !!(r.error && /ETIMEDOUT/.test(String(r.error.code))) };
 }
 
 function notify(msg) {
@@ -126,7 +128,7 @@ function notify(msg) {
 
 async function main() {
   const cmd = process.argv[2] || "plan";
-  if (!["metrics", "plan", "run"].includes(cmd)) throw new Error("使い方：node src/pdca.mjs metrics | plan | run");
+  if (!["metrics", "plan", "run", "check"].includes(cmd)) throw new Error("使い方：node src/pdca.mjs metrics | plan | run | check");
   const config = readJSON(join(HERE, "config.local.json"), {});
   if (cmd === "metrics") { await metrics(); return; }
   const bin = findClaude();
@@ -134,6 +136,13 @@ async function main() {
   const vars = { TODAY: today, DIR, REPO, HERE };
   const research = fill(readFileSync(join(PROMPTS, "research.md"), "utf8"), vars);
   const act = fill(readFileSync(join(PROMPTS, "act.md"), "utf8"), vars);
+  if (cmd === "check") { // Claude が自動で動けるかだけ確かめる（短い返事を1回だけ）
+    if (!bin) { console.log("Claude Code：見つかりません"); process.exitCode = 1; return; }
+    const r = claude(bin, "「OK」とだけ答えてください", { tools: [], maxTurns: 1, timeoutMs: 120e3 });
+    console.log(r.ok ? `Claude Code：動きます（返事：${r.out.slice(0, 20)}）` : `Claude Code：動きません（${r.err.slice(0, 300)}）`);
+    if (!r.ok) process.exitCode = 1;
+    return;
+  }
   if (cmd === "plan") { console.log(`Claude Code：${bin || "見つかりません"}\n\n■ ① 調査の指示\n${research}\n\n■ ② 振り返りと改善の指示\n${act}`); return; }
   if ((config.auto || {}).pdca === false) { console.log("毎日のPDCA：止めています（config.local.json の auto.pdca）"); return; }
   if (!bin) { log("毎日のPDCA：Claude Code が見つかりません"); notify("PDCA：Claude Code が見つかりません（Claude アプリを確認してください）"); process.exitCode = 1; return; }
