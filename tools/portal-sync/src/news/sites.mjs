@@ -71,6 +71,20 @@ async function estamaImage(page, file) {
   return (await page.locator("form#form-news_edit .up_items img").count()) && (await page.locator("form#form-news_edit .up_items input[name='news_icon_1-imgupload']").count())
     ? null : "切り抜いた画像がフォームに入りません";
 }
+/** ラジオボタンを選ぶ：そのまま → ラベル → 要素の click の順に試し、選ばれたかを確かめる。選べなければ投稿せずに止める */
+async function pickRadio(loc, what, page) {
+  if (!(await loc.count())) throw new Error(`${what}の選択肢が見つかりません。投稿せずに止めました`);
+  const r = loc.first();
+  if (await r.isChecked()) return;
+  await r.check({ force: true, timeout: 5000 }).catch(() => {});
+  if (await r.isChecked()) return;
+  const id = await r.getAttribute("id");
+  const label = id ? page.locator(`label[for="${id}"]`) : r.locator("xpath=ancestor::label[1]");
+  if (await label.count()) await label.first().click({ force: true, timeout: 5000 }).catch(() => {});
+  if (await r.isChecked()) return;
+  await r.evaluate((e) => e.click()).catch(() => {});
+  if (!(await r.isChecked())) throw new Error(`${what}を選べません。投稿せずに止めました`);
+}
 async function postEstama(page, post, meta = {}) {
   await page.goto("https://estama.jp/admin/news_edit/", { waitUntil: "load" }); await pause(page, 2500);
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
@@ -79,10 +93,9 @@ async function postEstama(page, post, meta = {}) {
   await attach(meta, (ph) => estamaImage(page, ph.square || ph.file));
   // エステ魂のニュースは、必ず本日出勤している人の写真を付ける（2026-12-03 オーナーの指示）。付けられないときは投稿せず、次の回に回す
   if (!meta.photo || !/^写真：/.test(meta.image || "")) throw new Error(`本日出勤している人の写真を付けられないため、投稿しませんでした（${meta.image || "本日出勤で写真のある人がいません"}）`);
-  const type = page.locator(`input[type=radio][name='main[news_type]'][value='${ESTAMA_TYPE[post.type] || "0"}']`);
-  if (await type.count()) await type.check({ force: true });
-  const now = page.locator("input[type=radio][name='future[post]'][value='0']");
-  if (await now.count()) await now.check({ force: true });
+  // 選択肢は、押しても選ばれないことがある（2026-12-13 夜から。初めから選ばれている物もなくなった）。ラベルも押し、選ばれたかを確かめる
+  await pickRadio(page.locator(`input[type=radio][name='main[news_type]'][value='${ESTAMA_TYPE[post.type] || "0"}']`), "設置するボタン", page);
+  await pickRadio(page.locator("input[type=radio][name='future[post]'][value='0']"), "投稿日時（すぐ公開する）", page);
   const btn = await one(page.locator("a.send-post[data-post='news_edit']"), "「投稿する」");
   const res = page.waitForResponse((r) => r.url().includes("/admin_post/news_edit"), { timeout: 30000 }).catch(() => null);
   await btn.click();
