@@ -22,7 +22,7 @@ const OUT = join(HERE, "out");
 const STATE = join(OUT, "rx-post-state.json");
 export const SHOP = "aromadiamond";
 // 在籍表の表示名 → リラクシィのアカウント（店舗が発行したもの）。config.local.json の rx.accounts で足せる
-export const ACCOUNTS = { さら: "sara00", かのん: "kanon00" }; // ななおは退店（2026-12-01）。本人アカウントへの投稿はしない
+export const ACCOUNTS = { さら: "sara00", かのん: "kanon00", めぐみ: "megumi00" }; // めぐみは 2026-12-14 に店舗の「アカウント発行」で作成（オーナー了承） // ななおは退店（2026-12-01）。本人アカウントへの投稿はしない
 export const MAX_TEXT = 330;
 const BACKLOG_DAYS = 30;
 
