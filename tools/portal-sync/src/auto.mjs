@@ -113,6 +113,10 @@ async function main() {
     log(`ニュース ${site}：${n.out.split("\n").filter((l) => /：今日|止まりました/.test(l)).slice(-1)[0] || n.out.split("\n").pop()}`);
     if (!n.ok || /止まりました/.test(n.out)) { problems.push(`${site} のニュースで止まりました`); if (needsLogin(site === "estama" ? n.out : n.out.split("\n").filter((l) => !/エステ魂/.test(l)).join("\n"))) problems.push(`${site} にログインが必要です`); } // 転載のためにエステ魂を読む行は、ほかのサイトのログイン切れに数えない
   }
+  // ③'' X（旧Twitter）：お店のアカウント。出勤・空き・割引・写メ日記を1日5件まで（公式 API。2026-12-14 オーナーの指示）
+  const xp = run(["src/x-post.mjs", DRY ? "plan" : "run"], { timeoutMs: 5 * 60e3 });
+  for (const l of xp.out.split("\n").filter((x) => /^X：/.test(x)).slice(-3)) log(l);
+  if (!xp.ok) problems.push("X（旧Twitter）の投稿で止まりました");
   // ④ 上位表示
   const bo = run(["src/boost.mjs", DRY ? "plan" : "run"]);
   log(`上位表示：${bo.out.split("\n").filter(Boolean).pop() || ""}`);
