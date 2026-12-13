@@ -1,6 +1,9 @@
 // 各サイトのニュース投稿（Playwright）。投稿後は一覧を読み直して、題名が載ったことを確かめる。
 // 守ること：決まった確認画面だけ承認する／欄が見つからなければ止める／隠し項目の値は読まない／
 //           上位表示・有料の項目は触らない（ここで行うのはニュースの投稿・記事の更新だけ）
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "out");
 const pause = (page, ms) => page.waitForTimeout(ms + Math.floor(Math.random() * 500));
 
 /** 決まった文言の確認画面だけ承認し、それ以外は断って記録する */
@@ -71,31 +74,30 @@ async function estamaImage(page, file) {
   return (await page.locator("form#form-news_edit .up_items img").count()) && (await page.locator("form#form-news_edit .up_items input[name='news_icon_1-imgupload']").count())
     ? null : "切り抜いた画像がフォームに入りません";
 }
-/** ラジオボタンを選ぶ：そのまま → ラベル → 要素の click の順に試し、選ばれたかを確かめる。選べなければ投稿せずに止める */
-async function pickRadio(loc, what, page) {
-  if (!(await loc.count())) throw new Error(`${what}の選択肢が見つかりません。投稿せずに止めました`);
-  const r = loc.first();
-  if (await r.isChecked()) return;
-  await r.check({ force: true, timeout: 5000 }).catch(() => {});
-  if (await r.isChecked()) return;
-  const id = await r.getAttribute("id");
-  const label = id ? page.locator(`label[for="${id}"]`) : r.locator("xpath=ancestor::label[1]");
-  if (await label.count()) await label.first().click({ force: true, timeout: 5000 }).catch(() => {});
-  if (await r.isChecked()) return;
-  await r.evaluate((e) => e.click()).catch(() => {});
-  if (!(await r.isChecked())) throw new Error(`${what}を選べません。投稿せずに止めました`);
-}
+/** ラジオボタンを選ぶ（ページの中で要素を直接 click。重なった小窓に邪魔されない）。選ばれたかを返す。見つからなければ null */
+const pickRadio = (page, sel) => page.evaluate((s) => {
+  const e = document.querySelector(s);
+  if (!e) return null;
+  if (!e.checked) e.click();
+  if (!e.checked) { e.checked = true; e.dispatchEvent(new Event("change", { bubbles: true })); }
+  return e.checked;
+}, sel);
 async function postEstama(page, post, meta = {}) {
   await page.goto("https://estama.jp/admin/news_edit/", { waitUntil: "load" }); await pause(page, 2500);
   if (/login/.test(page.url())) throw new Error("エステ魂にログインしていません");
   await (await one(page.locator("input[name='main[title]']"), "題名の欄")).fill(post.title); await pause(page, 300);
   await (await one(page.locator("textarea[name='main[content]']"), "本文の欄")).fill(post.body); await pause(page, 300);
+  // 選択肢（設置するボタン・すぐ公開する）：写真の前に選び、投稿の直前にもう一度確かめる。
+  // 2026-12-13 夜から、写真を付けた後だと選択肢が押せず（check() が状態を変えられない）投稿が止まっていた
+  const RADIOS = [[`input[type=radio][name='main[news_type]'][value='${ESTAMA_TYPE[post.type] || "0"}']`, "設置するボタン"], ["input[type=radio][name='future[post]'][value='0']", "投稿日時（すぐ公開する）"]];
+  for (const [sel, what] of RADIOS) if ((await pickRadio(page, sel)) !== true) throw new Error(`${what}を選べません。投稿せずに止めました`);
   await attach(meta, (ph) => estamaImage(page, ph.square || ph.file));
   // エステ魂のニュースは、必ず本日出勤している人の写真を付ける（2026-12-03 オーナーの指示）。付けられないときは投稿せず、次の回に回す
   if (!meta.photo || !/^写真：/.test(meta.image || "")) throw new Error(`本日出勤している人の写真を付けられないため、投稿しませんでした（${meta.image || "本日出勤で写真のある人がいません"}）`);
-  // 選択肢は、押しても選ばれないことがある（2026-12-13 夜から。初めから選ばれている物もなくなった）。ラベルも押し、選ばれたかを確かめる
-  await pickRadio(page.locator(`input[type=radio][name='main[news_type]'][value='${ESTAMA_TYPE[post.type] || "0"}']`), "設置するボタン", page);
-  await pickRadio(page.locator("input[type=radio][name='future[post]'][value='0']"), "投稿日時（すぐ公開する）", page);
+  for (const [sel, what] of RADIOS) if ((await pickRadio(page, sel)) !== true) {
+    await page.screenshot({ path: join(OUT_DIR, "estama-news-radio-fail.png"), fullPage: false }).catch(() => {});
+    throw new Error(`写真を付けた後、${what}が選ばれていません（画面を out/estama-news-radio-fail.png に保存）。投稿せずに止めました`);
+  }
   const btn = await one(page.locator("a.send-post[data-post='news_edit']"), "「投稿する」");
   const res = page.waitForResponse((r) => r.url().includes("/admin_post/news_edit"), { timeout: 30000 }).catch(() => null);
   await btn.click();
