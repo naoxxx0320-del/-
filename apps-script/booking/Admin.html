@@ -87,6 +87,13 @@
     .ptabs { display:inline-flex; gap:4px; margin-left:8px; }
     .ptab { padding:6px 12px; font-size:13px; background:transparent; color:#f3e6c9; border:1px solid rgba(243,230,201,.5); }
     .ptab.on { background:#fff; color:var(--wine); border-color:#fff; }
+    /* メニュー：上の段（グループ）・下の段（画面） */
+    .pgrp { padding:7px 14px; font-size:14px; font-weight:600; background:transparent; color:#f3e6c9; border:1px solid rgba(243,230,201,.5); }
+    .pgrp.on { background:#f3e6c9; color:var(--wine); border-color:#f3e6c9; }
+    .psub { flex-basis:100%; display:flex; gap:6px; padding-top:4px; border-top:1px solid rgba(243,230,201,.25); }
+    .psub .ptab { border-color:transparent; padding:5px 12px; }
+    .psub .ptab.on { background:#fff; color:var(--wine); border-color:#fff; }
+    @media (max-width:600px){ .pgroups{ margin-left:0; } .pgrp{ padding:6px 10px; font-size:13px; } }
     /* 週間出勤表 */
     table.sg { border-collapse:collapse; width:100%; font-size:12px; }
     table.sg th, table.sg td { border:1px solid #ece4d3; }
@@ -165,17 +172,24 @@
 <body>
   <header>
     <h1>予約管理 ｜ AROMA DIAMOND</h1>
-    <nav class="ptabs">
-      <button class="ptab on" id="tab-bk">予約</button>
-      <button class="ptab" id="tab-tdy">本日</button>
-      <button class="ptab" id="tab-th">セラピスト</button>
-      <button class="ptab" id="tab-pr">実績</button>
-      <button class="ptab" id="tab-mb">会員</button>
-      <button class="ptab" id="tab-nw">お知らせ</button>
-      <button class="ptab" id="tab-sv">アンケート</button>
-      <button class="ptab" id="tab-an">分析</button>
+    <!-- メニュー：上の段＝グループ、下の段＝そのグループの画面（2026-12-15 オーナーの選択「グループに分ける」） -->
+    <nav class="ptabs pgroups">
+      <button class="pgrp on" id="grp-daily">毎日</button>
+      <button class="pgrp" id="grp-cust">お客様</button>
+      <button class="pgrp" id="grp-shop">お店</button>
+      <button class="pgrp" id="grp-num">数字</button>
     </nav>
     <span class="me" id="me"></span>
+    <nav class="psub">
+      <button class="ptab on" id="tab-bk" data-g="daily">予約</button>
+      <button class="ptab" id="tab-tdy" data-g="daily">本日</button>
+      <button class="ptab" id="tab-mb" data-g="cust">会員</button>
+      <button class="ptab" id="tab-sv" data-g="cust">アンケート</button>
+      <button class="ptab" id="tab-th" data-g="shop">セラピスト</button>
+      <button class="ptab" id="tab-nw" data-g="shop">お知らせ</button>
+      <button class="ptab" id="tab-pr" data-g="num">実績</button>
+      <button class="ptab" id="tab-an" data-g="num">分析</button>
+    </nav>
   </header>
   <div class="ver-warn" id="ver-warn"></div>
 
@@ -850,7 +864,19 @@
       if(pg==="nw" && window.loadNews) window.loadNews();
       if(pg==="sv" && window.loadSurvey) window.loadSurvey();
       if(pg==="an" && window.loadInsights) window.loadInsights();
+      syncGroups(pg);
     }
+    // グループ：押すと、そのグループで最後に開いた画面（なければ最初の画面）を開く。下の段にはそのグループの画面だけを出す
+    var GROUPS = { daily:["bk","tdy"], cust:["mb","sv"], shop:["th","nw"], num:["pr","an"] };
+    var lastInGroup = {};
+    function groupOf(pg){ for(var g in GROUPS) if(GROUPS[g].indexOf(pg)>=0) return g; return "daily"; }
+    function syncGroups(pg){
+      var g = groupOf(pg); lastInGroup[g] = pg;
+      Object.keys(GROUPS).forEach(function(k){ $("grp-"+k).classList.toggle("on", k===g); });
+      document.querySelectorAll(".psub .ptab").forEach(function(b){ b.style.display = b.getAttribute("data-g")===g ? "" : "none"; });
+    }
+    Object.keys(GROUPS).forEach(function(k){ $("grp-"+k).onclick=function(){ showPage(lastInGroup[k] || GROUPS[k][0]); }; });
+    syncGroups("bk");
     $("tab-bk").onclick=function(){ showPage("bk"); };
     $("tab-th").onclick=function(){ showPage("th"); };
     $("tab-pr").onclick=function(){ showPage("pr"); };
