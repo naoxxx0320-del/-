@@ -153,7 +153,14 @@
     .nw-item .top { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
     .nw-draft { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#eee; color:#666; }
     .settled { display:inline-block; font-size:11px; padding:1px 7px; border-radius:10px; background:#e7f6ec; color:#1f6b3a; border:1px solid #bfe3cb; }
-  </style>
+      .an-h{font-size:15px;margin:18px 0 6px}
+    .an-t,.an-g{border-collapse:collapse;width:100%;font-size:13px}
+    .an-t th,.an-t td,.an-g th,.an-g td{border:1px solid #e6dfd4;padding:5px 7px;text-align:left}
+    .an-t td.n,.an-g td.n{text-align:right;font-variant-numeric:tabular-nums}
+    .an-g td{text-align:center;min-width:30px}
+    .an-bar{display:inline-block;height:10px;border-radius:5px;background:#9a7b4f;min-width:2px}
+    .an-wrap{overflow-x:auto}
+</style>
 </head>
 <body>
   <header>
@@ -166,6 +173,7 @@
       <button class="ptab" id="tab-mb">会員</button>
       <button class="ptab" id="tab-nw">お知らせ</button>
       <button class="ptab" id="tab-sv">アンケート</button>
+      <button class="ptab" id="tab-an">分析</button>
     </nav>
     <span class="me" id="me"></span>
   </header>
@@ -256,6 +264,18 @@
     <main>
       <div id="mb-body"><div class="loading">読み込み中…</div></div>
       <p class="tt-hint">来店回数は直近6か月の「精算」済みのご来店（有料施術の完了）を、電話番号・メールで照合して数えます。回数の修正は、該当予約の精算を修正・取り消してください（履歴に残ります）。会員の連絡先は管理画面の中だけで扱い、外に出さないでください。</p>
+    </main>
+  </div>
+
+  <!-- 分析：予約の入口（きっかけ）・曜日×時間帯（2026-12-15） -->
+  <div id="page-an" style="display:none">
+    <div class="bar">
+      <label>期間<select id="an-weeks"><option value="4">直近4週間</option><option value="8" selected>直近8週間</option><option value="12">直近12週間</option><option value="26">直近26週間</option></select></label>
+      <button class="ghost" id="an-reload">更新</button>
+    </div>
+    <main>
+      <div id="an-body"><div class="loading">読み込み中…</div></div>
+      <p class="tt-hint">「確定」のご予約だけを数えます（キャンセル・期限切れ・仮予約は数えません）。きっかけは、WEB予約はお客様がフォームで選んだもの、電話・LINE は「予約の登録」で選んだものです。時間帯はご予約の開始時刻で数え、朝6時より前は前の営業日の 24時〜29時 に入れます。金額は予約時のコース料金で、精算の金額ではありません。</p>
     </main>
   </div>
 
@@ -392,6 +412,9 @@
       <div class="field"><label>経路</label>
         <select id="m-source"><option value="電話">電話</option><option value="LINE">LINE</option><option value="WEB">WEB</option></select>
       </div>
+      <div class="field" id="m-how-wrap"><label>きっかけ（何を見てのご予約か）</label>
+        <select id="m-how"><option value="">（聞けなかった）</option></select>
+      </div>
       <div class="field" id="m-confirm-wrap"><label><input type="checkbox" id="m-confirm" checked /> 確認済みとして「確定」で登録する</label></div>
       <p class="note">※ 同じ担当者で時間が重なる予約、出勤時間を超える予約は登録できません。</p>
       <div class="modal-actions">
@@ -470,8 +493,10 @@
       { label: "150分コース", price: 28000 },
       { label: "延長30分", price: 6000 },
     ];
+    // きっかけの選択肢（Code.gs の HOW_SOURCES・サイトの予約フォームと同じ）
+    var HOW_SOURCES = ["店舗HP","エステ魂","駅ちか","エステラブ","エステ番長","メンズエステランキング","Relaxi（リラクシィ）","02（ゼロツー）","X（旧Twitter）","Instagram","TikTok","GoogleMap","シティヘブン","看板","知人の紹介","リピート（2回目以降）","該当なし"];
     var STAFF_EMAIL = "<?= staffEmail ?>";
-    var APP_VERSION = "2026-12-08-1"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
+    var APP_VERSION = "2026-12-15-1"; // Code.gs の CODE_VERSION・lib.gs の LIB_VERSION と同じ値
 
     // 画面の不具合を「読み込み中」のまま止めず、理由を表示する
     function showVerWarn(msg){ var b=document.getElementById("ver-warn"); b.innerHTML=msg; b.style.display="block"; }
@@ -635,6 +660,7 @@
       $("m-email").value=r?r.email:"";
       $("m-source").value=r?r.source:"電話";
       $("m-confirm-wrap").style.display = id?"none":"block"; // 変更時は確定チェック非表示
+      $("m-how-wrap").style.display = id?"none":"block"; $("m-how").value = "";
       $("modal-bg").classList.add("on");
     }
     $("m-cancel").onclick=function(){ $("modal-bg").classList.remove("on"); };
@@ -653,6 +679,7 @@
       } else {
         payload.source=$("m-source").value;
         payload.asConfirmed=$("m-confirm").checked;
+        if($("m-how").value) payload.staffMemo = "きっかけ:" + $("m-how").value;
         runOp(function(cb,fb){ google.script.run.withSuccessHandler(cb).withFailureHandler(fb).adminCreate(payload); },"登録しました");
       }
     };
@@ -815,13 +842,14 @@
 
     // ---- ページ切替 ----
     function showPage(pg){
-      ["bk","tdy","th","pr","mb","nw","sv"].forEach(function(k){ $("page-"+k).style.display = k===pg?"block":"none"; $("tab-"+k).classList.toggle("on", k===pg); });
+      ["bk","tdy","th","pr","mb","nw","sv","an"].forEach(function(k){ $("page-"+k).style.display = k===pg?"block":"none"; $("tab-"+k).classList.toggle("on", k===pg); });
       if(pg==="th" && !shData) loadShifts();
       if(pg==="pr" && window.loadPayroll) window.loadPayroll(true);
       if(pg==="tdy" && window.loadToday) window.loadToday();
       if(pg==="mb" && window.loadMembers) window.loadMembers();
       if(pg==="nw" && window.loadNews) window.loadNews();
       if(pg==="sv" && window.loadSurvey) window.loadSurvey();
+      if(pg==="an" && window.loadInsights) window.loadInsights();
     }
     $("tab-bk").onclick=function(){ showPage("bk"); };
     $("tab-th").onclick=function(){ showPage("th"); };
@@ -830,6 +858,7 @@
     $("tab-mb").onclick=function(){ showPage("mb"); };
     $("tab-nw").onclick=function(){ showPage("nw"); };
     $("tab-sv").onclick=function(){ showPage("sv"); };
+    $("tab-an").onclick=function(){ showPage("an"); };
     window.showPage=showPage;
 
     // ---- 週間出勤表 ----
@@ -1702,6 +1731,42 @@
     $("sv-reload").onclick=function(){ window.loadSurvey(); };
     $("sv-q").addEventListener("input",function(){ if(sd) render(); });
   })();
-  </script>
+  
+    // ---- 分析（予約の入口・曜日×時間帯） ----
+    (function(){
+      var sel=$("m-how"); HOW_SOURCES.forEach(function(h){ var o=document.createElement("option"); o.value=h; o.textContent=h; sel.appendChild(o); });
+      var DOW=["日","月","火","水","木","金","土"], ORDER=[1,2,3,4,5,6,0];
+      var esc=function(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); };
+      var hl=function(h){ return h>=24 ? "翌"+(h-24) : String(h); };
+      function render(d){
+        if(!d||!d.ok){ $("an-body").innerHTML='<p class="note">読み込めませんでした。</p>'; return; }
+        var html='<p class="note">'+esc(d.from)+'〜'+esc(d.to)+'（直近'+d.weeks+'週間）の確定のご予約：<b>'+d.total+'件</b></p>';
+        if(!d.total){ $("an-body").innerHTML=html+'<p class="note">この期間の確定のご予約はありません。</p>'; return; }
+        var max=Math.max.apply(null,d.how.map(function(x){return x.count;}));
+        html+='<h3 class="an-h">予約の入口（きっかけ）</h3><table class="an-t"><tr><th>きっかけ</th><th>件数</th><th>割合</th><th style="width:40%"></th><th>コース料金の合計</th></tr>';
+        d.how.forEach(function(x){ var pct=Math.round(x.count/d.total*100); html+='<tr><td>'+esc(x.how)+'</td><td class="n">'+x.count+'</td><td class="n">'+pct+'%</td><td><span class="an-bar" style="width:'+Math.round(x.count/max*100)+'%"></span></td><td class="n">'+Number(x.sales).toLocaleString("ja-JP")+'円</td></tr>'; });
+        html+='</table>';
+        var ch=Object.keys(d.channel).map(function(k){ return esc(k)+' '+d.channel[k]+'件'; }).join('／');
+        html+='<p class="note">受付の方法：'+ch+'。「未記入」は、WEBで選ばれなかったものと、電話・LINEで「聞けなかった」ものです。</p>';
+        var hs=[]; for(var h=d.hours.min; h<=d.hours.max; h++) hs.push(h);
+        var cmax=1; Object.keys(d.grid).forEach(function(k){ cmax=Math.max(cmax,d.grid[k].count); });
+        html+='<h3 class="an-h">曜日×時間帯（開始時刻・件数）</h3><div class="an-wrap"><table class="an-g"><tr><th></th>';
+        hs.forEach(function(h){ html+='<th>'+hl(h)+'時</th>'; }); html+='<th>計</th></tr>';
+        ORDER.forEach(function(w){
+          html+='<tr><th>'+DOW[w]+'</th>';
+          hs.forEach(function(h){ var c=d.grid[w+":"+h]; var n=c?c.count:0; var a=n?(0.15+0.85*n/cmax):0;
+            html+='<td style="background:rgba(154,123,79,'+a.toFixed(2)+')'+(n/cmax>0.6?';color:#fff':'')+'">'+(n||'')+'</td>'; });
+          html+='<td class="n"><b>'+d.dows[w]+'</b></td></tr>';
+        });
+        html+='</table></div><p class="note">色が濃いほど、その曜日・時間に始まるご予約が多い時間帯です。空きが多い時間帯（色が薄い・空欄）は、出勤のお願いを減らすか、早割・本日限定などで埋める候補です。</p>';
+        $("an-body").innerHTML=html;
+      }
+      window.loadInsights=function(){
+        $("an-body").innerHTML='<div class="loading">読み込み中…</div>';
+        google.script.run.withSuccessHandler(render).withFailureHandler(function(e){ $("an-body").innerHTML='<p class="note">読み込めませんでした：'+esc(e&&e.message)+'</p>'; }).adminInsights(Number($("an-weeks").value));
+      };
+      $("an-reload").onclick=window.loadInsights; $("an-weeks").onchange=window.loadInsights;
+    })();
+</script>
 </body>
 </html>
