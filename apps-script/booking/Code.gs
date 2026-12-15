@@ -3767,11 +3767,57 @@ function adminSurveyCouponUse(code, memo) {
   });
 }
 
+/* ---------- 分析：予約の入口・曜日×時間帯（2026-12-15 オーナーの指示） ----------
+   予約台帳の「確定」の予約だけを数える（キャンセル・期限切れ・仮予約は数えない）。お客様の名前・連絡先は使わない。
+   きっかけ：WEB予約はお客様がフォームで選んだもの、電話・LINE は管理画面の登録で選んだもの（スタッフメモの「きっかけ:」）。
+   時間帯：開始時刻で数える。朝6時より前は前の営業日の 24時〜29時 として数える。 */
+var HOW_SOURCES = ["店舗HP", "エステ魂", "駅ちか", "エステラブ", "エステ番長", "メンズエステランキング", "Relaxi（リラクシィ）",
+  "02（ゼロツー）", "X（旧Twitter）", "Instagram", "TikTok", "GoogleMap", "シティヘブン", "看板", "知人の紹介", "リピート（2回目以降）", "該当なし"];
+function howOf_(memo) {
+  var m = String(memo || "").match(/きっかけ:\s*([^/]+?)\s*(?:\/|$)/);
+  return m ? m[1].trim() : "";
+}
+function insightsFrom_(rows, nowMs, weeks) {
+  var DAY = 86400000, from = nowMs - weeks * 7 * DAY;
+  var list = rows.filter(function (r) { return r.status === STATUS.CONFIRMED && r.startAt >= from && r.startAt <= nowMs; });
+  var how = {}, channel = {}, grid = {}, dows = [0, 0, 0, 0, 0, 0, 0], total = 0, minH = 99, maxH = -1;
+  list.forEach(function (r) {
+    total++;
+    var h = howOf_(r.staffMemo) || "未記入";
+    var price = Number(r.price) || 0;
+    (how[h] = how[h] || { count: 0, sales: 0 }).count++;
+    how[h].sales += price;
+    var ch = String(r.source || "不明");
+    channel[ch] = (channel[ch] || 0) + 1;
+    var j = new Date(r.startAt + 9 * 3600000); // JST の壁時計
+    var hour = j.getUTCHours(), dow = j.getUTCDay();
+    if (hour < 6) { hour += 24; dow = (dow + 6) % 7; } // 朝6時までは前の営業日
+    var key = dow + ":" + hour;
+    (grid[key] = grid[key] || { count: 0, minutes: 0 }).count++;
+    grid[key].minutes += Number(r.durationMin) || 0;
+    dows[dow]++;
+    if (hour < minH) minH = hour;
+    if (hour > maxH) maxH = hour;
+  });
+  var howList = Object.keys(how).map(function (k) { return { how: k, count: how[k].count, sales: how[k].sales }; })
+    .sort(function (a, b) { return b.count - a.count || (a.how < b.how ? -1 : 1); });
+  return {
+    ok: true, weeks: weeks, from: fmtJst(from).slice(0, 10), to: fmtJst(nowMs).slice(0, 10), total: total,
+    how: howList, channel: channel, grid: grid, dows: dows,
+    hours: total ? { min: Math.min(minH, 12), max: Math.max(maxH, 25) } : { min: 12, max: 25 },
+  };
+}
+function adminInsights(weeks) {
+  requireStaff_();
+  var w = Math.max(1, Math.min(26, Math.floor(Number(weeks) || 8)));
+  return jsonSafe_(insightsFrom_(readLedger_(), nowMs_(), w));
+}
+
 /* ---------- 版の確認（貼り替え漏れ・途中で切れたコピーの検出用） ----------
    管理画面（Admin.html）は開いたときにこの版を確認し、Code.gs / lib.gs が古い・途中までしか
    貼られていない場合に警告を出す。※必ずファイルの「最後」に置く（途中で切れると無くなるので検出できる）。
    コードを変更したら Admin.html の APP_VERSION・lib.gs の LIB_VERSION と一緒に上げる。 */
-var CODE_VERSION = "2026-12-08-1";
+var CODE_VERSION = "2026-12-15-1";
 function adminVersion() {
   return { code: CODE_VERSION, lib: typeof LIB_VERSION === "undefined" ? "" : LIB_VERSION };
 }
