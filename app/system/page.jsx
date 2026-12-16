@@ -17,7 +17,7 @@ const SHI = "全身オイルトリートメント、全身アロママッサー�
 const COURSE_DETAILS = [...price.courses, price.extension];
 const FEES = price.fees;
 const FEE_NOTES = price.feeNotes;
-const OPTIONS = price.options;
+const OPTION_FROM = price.optionFrom; // オプションは「1,000円〜」の表記だけ（2026-12-16 オーナーの指示。個別のオプション名と料金は載せない）
 const OPTION_NOTES = price.optionNotes;
 
 // お支払い総額の例（price.json と offers.json から計算。金額を変えれば自動で変わる）
@@ -60,7 +60,7 @@ const EXAMPLES = totalExamples();
 const INCLUDED = ["入会金（無料）", "ホットオイル・リンパトリートメント（コースに含まれます）"];
 const EXTRA = [
   `指名料：写真指名・本指名 ${F("写真指名").toLocaleString("ja-JP")}円／姫指名 ${F("姫指名").toLocaleString("ja-JP")}円`,
-  `オプション：${price.options.map(([k, v]) => `${k} ${v.toLocaleString("ja-JP")}円`).join("／")}`,
+  `オプション：${price.optionFrom.toLocaleString("ja-JP")}円〜`,
   `${price.extension.title}：${price.extension.price.toLocaleString("ja-JP")}円`,
 ];
 
@@ -110,7 +110,7 @@ export default function System() {
           width="1024"
           height="1536"
           src={photoSrc("system-price.jpg", "../")}
-          alt="料金表：60分13,000円、70分あおむけ18,000円、90分18,000円、120分23,000円、150分28,000円、延長30分6,000円。指名料・オプションは下記に記載｜AROMA DIAMOND 亀戸"
+          alt="料金システム：60分コース13,000円（当日予約・空き枠限定）、70分あおむけコース18,000円、90分コース18,000円、120分コース23,000円（おすすめ）、150分コース28,000円、延長30分6,000円。入会金無料、写真指名・本指名1,000円、姫指名2,000円。ホットオイル・リンパトリートメントはコースに含まれます。オプション1,000円〜。表示価格はすべて税込｜AROMA DIAMOND 亀戸"
         />
 
         {/* ---- 各コースの説明 ---- */}
@@ -165,12 +165,10 @@ export default function System() {
           <div className="sys-fee-group">
             <div className="sys-fee-gh">オプション</div>
             <dl className="sys-fee-list">
-              {OPTIONS.map(([k, v]) => (
-                <div className="sys-fee-row" key={k}>
-                  <dt>{k}</dt>
-                  <dd>{yen(v)}</dd>
-                </div>
-              ))}
+              <div className="sys-fee-row">
+                <dt>オプション</dt>
+                <dd>{yen(OPTION_FROM)}〜</dd>
+              </div>
             </dl>
           </div>
           <ul className="sys-fees-notes">
