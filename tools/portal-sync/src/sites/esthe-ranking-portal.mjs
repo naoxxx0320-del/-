@@ -25,11 +25,18 @@ export function fromValue(v) {
 }
 
 export async function openDate(page, date) {
-  await page.goto(`${BASE}${date}/`, { waitUntil: "domcontentloaded" });
-  await pause(page, 1800);
-  if (/\/login/.test(page.url())) throw new Error("全国メンズエステランキングにログインしていません。開いたブラウザでログインしてから、もう一度実行してください");
-  const n = await page.locator("tr[data-girl-id] select[name$='[start_work]']").count();
-  if (!n) throw new Error(`全国メンズエステランキングの出勤ページ（${date}）の形が想定と違います。書き込まずに止めました`);
+  // 2026-12-16 から、出勤ページが時々「An Internal Error Has Occurred（ページは存在しません）」になる（サイト側の不調。日付は毎回違う）。
+  // 3回まで開き直し、それでも出勤表が出なければ書き込まずに止める
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await page.goto(`${BASE}${date}/`, { waitUntil: "domcontentloaded" });
+    await pause(page, 1800 + (attempt - 1) * 2500);
+    if (/\/login/.test(page.url())) throw new Error("全国メンズエステランキングにログインしていません。開いたブラウザでログインしてから、もう一度実行してください");
+    const n = await page.locator("tr[data-girl-id] select[name$='[start_work]']").count();
+    if (n) return;
+    const serverError = /存在しません|Internal Error/i.test((await page.title().catch(() => "")) + (await page.evaluate(() => document.body.innerText.slice(0, 600)).catch(() => "")));
+    if (!serverError) break; // エラー画面ではないのに出勤表がない＝画面の形が変わった
+  }
+  throw new Error(`全国メンズエステランキングの出勤ページ（${date}）の形が想定と違います（3回開き直しても出勤表が出ません）。書き込まずに止めました`);
 }
 
 async function readDate(page) {
