@@ -7153,3 +7153,52 @@ body:has(.rec-page) .aichat-fab {
 .sv-coupon-code { margin: 10px auto 6px; display: inline-block; padding: 6px 14px; border: 1px dashed #d9b56c; border-radius: 6px; font: 700 20px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.12em; color: #fff; }
 .sv-coupon-until { font-size: 13px; color: #e9dcc4; }
 .sv-rules { margin: 0 auto 16px; max-width: 340px; padding-left: 1.2em; text-align: left; font-size: 13px; line-height: 1.8; color: #3a2d1c; }
+
+/* =========================================================
+   一時休業のお知らせ（data/closure.json の closed が true のとき、全ページでこれだけを表示）
+   ========================================================= */
+.closed-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  background: #f4efe7 url(/bg-marble.jpg) top center / 100% auto repeat;
+  font-family: var(--font-serif-jp);
+}
+.closed-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 36px 24px 32px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d9c29a;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 5px #fff, inset 0 0 0 6px rgba(201, 163, 92, 0.55), 0 12px 30px rgba(60, 30, 10, 0.12);
+  text-align: center;
+  color: #3a2d1c;
+}
+.closed-brand { margin: 0; font-family: var(--font-serif-en); font-size: 30px; letter-spacing: 0.08em; color: #b8914a; }
+.closed-area { margin: 2px 0 18px; font-size: 12px; letter-spacing: 0.25em; color: #7a6a52; }
+.closed-title { margin: 0; font-size: 21px; line-height: 1.6; font-weight: 700; color: #6b1a2b; }
+.closed-title-l { display: inline-block; }
+.closed-btn-sub { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; opacity: 0.9; }
+.closed-line { width: 72px; height: 1px; margin: 16px auto 20px; background: linear-gradient(90deg, transparent, #c9a35c, transparent); }
+.closed-lead, .closed-text, .closed-reopen, .closed-closing { margin: 0 0 12px; font-size: 15px; line-height: 1.9; text-align: left; }
+.closed-reopen { margin-top: 18px; padding: 12px 14px; background: #faf5ec; border-left: 3px solid #c9a35c; font-weight: 600; }
+.closed-contact { margin: 22px 0 18px; }
+.closed-contact-h { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.2em; color: #7a6a52; }
+.closed-btn {
+  display: block;
+  margin: 10px auto 0;
+  max-width: 360px;
+  padding: 14px 12px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  color: #fff;
+}
+.closed-tel { background: linear-gradient(180deg, #8a2034, #5e1222); }
+.closed-lineb { background: #06c755; }
+.closed-closing { margin-top: 6px; }
+.closed-sign { margin: 14px 0 0; font-size: 14px; text-align: right; color: #5a4a33; }

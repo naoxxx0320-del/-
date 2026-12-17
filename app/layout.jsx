@@ -5,6 +5,11 @@ import Analytics from "./_components/Analytics";
 import ClickTracking from "./_components/ClickTracking";
 import AiChat from "./_components/AiChat";
 import ScrollReveal from "./_components/ScrollReveal";
+import ClosedNotice from "./_components/ClosedNotice";
+import closure from "../data/closure.json";
+
+// 一時休業中（data/closure.json の closed）は、どのページでも休業のお知らせだけを出す
+const CLOSED = closure.closed === true;
 
 // スクロール演出の初期状態を最初の描画前に適用（＝チラつき防止）。
 // 動きを控える設定のユーザーには付与せず、初期化されなければ自動解除する。
@@ -83,8 +88,8 @@ export default function RootLayout({ children }) {
             __html: `<iframe src="https://www.googletagmanager.com/ns.html?id=${GTM_ID}" height="0" width="0" style="display:none;visibility:hidden"></iframe>`,
           }}
         />
-        {children}
-        <AiChat />
+        {CLOSED ? <ClosedNotice /> : children}
+        {!CLOSED && <AiChat />}
         <Analytics />
         <ClickTracking />
         <ScrollReveal />
