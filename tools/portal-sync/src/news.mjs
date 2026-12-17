@@ -2,7 +2,7 @@
 // ニュースの自動投稿（各サイトの上限まで、10:00〜翌5:00 に均等に配る）
 //   node src/news.mjs plan [--site s]        … 次に出す内容を表示するだけ（書き込まない）
 //   node src/news.mjs run  [--site s] [--now] … 時間が来ているサイトに1件ずつ投稿する（--now は配分を無視して今すぐ1件）
-//   node src/news.mjs post --file <文章.json> [--site s] … 臨時のお知らせを今すぐ出す（配分は無視。サイトの残り回数が0なら出さない）
+//   node src/news.mjs post --file <文章.json> [--site s] … 臨時のお知らせを今すぐ出す（配分は無視。サイトの残り回数が0なら出さない。文章.json に "noPhoto": true で写真なし）
 //     文章.json：{ "type": "shift", "title": "…", "body": "…", "therapist": "ななお" }（therapist の写真を添える。type は種類・カテゴリの選び方）
 //   サイト：estama / ekichika / esban / eslove / esthe-ranking
 // 内容：エステ魂にお店が書いた新しいニュースの転載（他4サイト）／本日の出勤（写メ日記の更新を書き添える）／
@@ -125,7 +125,9 @@ async function main() {
         const chk = allowedFor(site, p);
         if (!chk.ok) { log(`${head} … 出しません（${chk.reason}）`); continue; }
         // エステ魂は必ず本日出勤している人の写真（臨時のお知らせの人が今日出勤していなければ、出勤している人の写真）
-        const photoName = post.displayName && (site !== "estama" || base.todays.some((s) => s.name === post.displayName)) ? post.displayName : pickPhotoName(post, base.todays, day.count);
+        // 写真を付けないお知らせ（休業のお知らせなど。文章.json の noPhoto）。エステ魂のニュースは写真が必須のため出さない（リアルタイム集客などで出す）
+        if (c.noPhoto && site === "estama") { log(`${head} … 写真なしのお知らせはエステ魂のニュースには出せないため、出しません`); continue; }
+        const photoName = c.noPhoto ? null : post.displayName && (site !== "estama" || base.todays.some((s) => s.name === post.displayName)) ? post.displayName : pickPhotoName(post, base.todays, day.count);
         const pf = photoName ? photoFile(photoName, config.photoDir || join(REPO, "..", "photos")) : null;
         const imgDir = join(OUT, "news-img");
         const meta = { ownTitles: (state.titles && state.titles[site]) || [], photo: photoName && (pf || site === "ekichika") ? { name: photoName, file: pf || "(駅ちかの登録写真)", square: site === "estama" && pf ? padded(pf, "square", imgDir) : null, wide: site === "eslove" && pf ? padded(pf, "4:3", imgDir) : null } : null };
