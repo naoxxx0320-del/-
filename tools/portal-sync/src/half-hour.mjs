@@ -12,7 +12,11 @@ const HERE = join(dirname(fileURLToPath(import.meta.url)), "..");
 // ⓪ エステ魂のログインが切れていたら入り直す（src/autologin.mjs。キーチェーン「portal-sync-estama」が無ければ何もしない）
 // 休業中（config.local.json の auto.paused）は「今すぐ」系を動かさない（2026-12-17 オーナーの指示：店舗移転中）
 let paused = false;
-try { paused = JSON.parse(readFileSync(join(HERE, "config.local.json"), "utf8")).auto?.paused === true; } catch {}
+try {
+  const a = JSON.parse(readFileSync(join(HERE, "config.local.json"), "utf8")).auto || {};
+  const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // 営業日（日本時間 −6時間）
+  paused = a.paused === true && !(typeof a.pausedUntil === "string" && today > a.pausedUntil); // pausedUntil を過ぎたら自動で再開
+} catch {}
 if (paused) console.log(`${new Date().toISOString()} 休業中のため「今すぐ」系は止めています（config.local.json の auto.paused）`);
 for (const args of paused ? [] : [["src/autologin.mjs", "--site", "estama"], ["src/estama-gonow.mjs", "run"], ["src/now-status.mjs", "run"], ["src/estama-realtime-watch.mjs", "run"]]) {
   const r = spawnSync(process.execPath, args, { cwd: HERE, encoding: "utf8", timeout: 8 * 60e3 });
