@@ -23,7 +23,8 @@ const auto = config.auto || {};
 const SHIFT_SITES = auto.shiftSites || ["ekichika", "esthe-ranking", "esban", "estama", "eslove", "rx"];
 // 休業中（店舗移転など。2026-12-17 オーナーの指示）：config.local.json の auto.paused を true にすると、
 // 集客の自動投稿（写メ日記の転載・告知・今すぐ枠・リアルタイム集客・割引・求人・ニュース・上位表示）を止める。ログイン・出勤の反映・サイトの組み立て直しは続ける
-const PAUSED = auto.paused === true;
+// auto.pausedUntil（YYYY-MM-DD）があれば、その日を過ぎた営業日（朝6時切り替え）から自動で再開する（2026-12-20：1/2 まで休業、1/3 から再開）
+const PAUSED = auto.paused === true && !(typeof auto.pausedUntil === "string" && bizDay(Date.now()).date > auto.pausedUntil);
 const NEWS_SITES = auto.newsSites || ["ekichika", "esban", "eslove", "esthe-ranking", ...(auto.estamaNews === false ? [] : ["estama"])];
 
 const log = (s) => { console.log(s); mkdirSync(OUT, { recursive: true, mode: 0o700 }); appendFileSync(join(OUT, "auto-log.txt"), `${new Date().toISOString()} ${s}\n`); };

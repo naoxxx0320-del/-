@@ -1,5 +1,5 @@
 // 一時休業中のお知らせ（data/closure.json の closed が true のとき、どのページでもこれだけを表示する）。
-// 2026-12-17 オーナーの指示：店舗移転中はサイトを封鎖し、休業のお知らせ・お詫び・再開は未定・電話・LINE を出す。
+// 2026-12-17 オーナーの指示：休業中はサイトを封鎖し、休業のお知らせ・お詫び・再開の予定・電話・LINE を出す（文面は closure.json）。
 import closure from "../../data/closure.json";
 import links from "../../data/links.json";
 import { SITE, telHref } from "../_lib/site";

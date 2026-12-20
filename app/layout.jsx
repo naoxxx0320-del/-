@@ -8,8 +8,10 @@ import ScrollReveal from "./_components/ScrollReveal";
 import ClosedNotice from "./_components/ClosedNotice";
 import closure from "../data/closure.json";
 
-// 一時休業中（data/closure.json の closed）は、どのページでも休業のお知らせだけを出す
-const CLOSED = closure.closed === true;
+// 一時休業中（data/closure.json の closed）は、どのページでも休業のお知らせだけを出す。
+// until（その日まで休業）を過ぎたら、次の組み立て直しで自動で元に戻る（営業日＝朝6時に切り替え）
+const BIZ_TODAY = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // 日本時間 −6時間
+const CLOSED = closure.closed === true && (!closure.until || BIZ_TODAY <= closure.until);
 
 // スクロール演出の初期状態を最初の描画前に適用（＝チラつき防止）。
 // 動きを控える設定のユーザーには付与せず、初期化されなければ自動解除する。
