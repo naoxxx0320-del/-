@@ -22,7 +22,7 @@ import { HAS_TODAY, useTodayKey, useNowMs, liveStatus, keyLabel, todayList, toda
 
 // Hero slides — the small thumbnails below switch the big image.
 // すべて実バナー（3:2に正規化済み。余白は各バナーの背景色に馴染ませて切れなし）。
-const SLIDES = [
+const BASE_SLIDES = [
   {
     // 順位は日々変わるため、日付を画像と alt に入れている。順位が変わったら外すこと。
     t: "ランキング\n第1位",
@@ -82,7 +82,9 @@ const STATUS_CLASS = {
 
 /* ---- page ---------------------------------------------------------- */
 
-export default function HomeClient() {
+export default function HomeClient({ notice = null }) {
+  // お知らせのスライド（休業など。app/page.jsx が日付で決めて渡す）があれば先頭に入れる
+  const SLIDES = notice ? [notice, ...BASE_SLIDES] : BASE_SLIDES;
   const todayKey = useTodayKey();
   const nowMs = useNowMs(); // 出勤時間を過ぎた人を「受付終了」にするため（1分ごと）
   const THERAPISTS = HAS_TODAY ? todayCards(todayKey, rosterData, nowMs) : LEGACY_THERAPISTS;
