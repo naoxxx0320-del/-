@@ -14,7 +14,7 @@ const pause = (page, ms) => page.waitForTimeout(ms + Math.floor(Math.random() * 
 async function openTable(page) {
   await page.goto(TABLE, { waitUntil: "domcontentloaded" });
   await pause(page, 1800);
-  if (/\/user\/login/.test(page.url())) throw new Error("エステ番長にログインしていません。作業用ブラウザでログインしてから、もう一度実行してください");
+  if (/\/user\/login/.test(page.url()) || /アクセスは拒否/.test(await page.title().catch(() => ""))) throw new Error("エステ番長にログインしていません。作業用ブラウザでログインしてから、もう一度実行してください");
   if (!(await page.locator("table tbody tr").count())) throw new Error("エステ番長の出勤表の形が想定と違います。書き込まずに止めました");
 }
 
