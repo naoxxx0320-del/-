@@ -5,7 +5,8 @@
 //   security add-generic-password -U -s portal-sync-ekichika -a <駅ちかのログインID> -w
 //   security add-generic-password -U -s portal-sync-esthe-ranking -a <全国メンズエステランキングのログインID> -w
 //   security add-generic-password -U -s portal-sync-estama -a <エステ魂のログインメール> -w
-//   node src/autologin.mjs [--site ekichika|esthe-ranking|estama]   … ログインを確かめ、切れていればログインし直す
+//   security add-generic-password -U -s portal-sync-esban -a <エステ番長のログインID> -w   （2026-12-21 追加。「エステ番長の自動ログインを設定.command」）
+//   node src/autologin.mjs [--site ekichika|esthe-ranking|estama|esban]   … ログインを確かめ、切れていればログインし直す
 import { spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync, appendFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -25,6 +26,13 @@ export const LOGIN = {
     name: "全国メンズエステランキング", check: "https://www.esthe-ranking.jp/shop/news/", login: "https://www.esthe-ranking.jp/login/",
     id: "form[action='/login/'] input[name=loginname]", pw: "form[action='/login/'] input[name=password]", submit: "form[action='/login/'] button",
     isOut: (url) => /\/login/.test(url),
+  },
+  // エステ番長：ログインが切れると管理画面のURLのまま「アクセスは拒否されました」になる（2026-12-21 確認）。ログイン画面は /user/login（ページ上部の検索欄と分けるため、パスワード欄のあるフォームの中だけを見る）
+  esban: {
+    name: "エステ番長", check: "https://es-ban.com/admin/home", login: "https://es-ban.com/user/login",
+    id: "form:has(input[name=pass]) input[name=name]", pw: "form:has(input[name=pass]) input[name=pass]", submit: "form:has(input[name=pass]) input[type=submit][name=op]",
+    isOut: (url) => /\/user\/login/.test(url),
+    isOutPage: async (page) => /アクセスは拒否/.test(await page.title().catch(() => "")),
   },
   // エステ魂：ログイン画面は https://estama.jp/login/?r=/admin/。送信はフォームの中の「ログイン」リンク（a.send-post）
   estama: {
@@ -54,7 +62,8 @@ function fromKeychain(site) {
 export async function ensureLogin(page, site) {
   const s = LOGIN[site];
   await page.goto(s.check, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(2000);
-  if (!s.isOut(page.url())) return { ok: true, msg: `${s.name}：ログイン中` };
+  const out = async () => s.isOut(page.url()) || (s.isOutPage ? await s.isOutPage(page) : false);
+  if (!(await out())) return { ok: true, msg: `${s.name}：ログイン中` };
   const cred = fromKeychain(site);
   if (cred.why) return { ok: false, msg: `${s.name}：ログインが切れています。自動でログインできません：${cred.why}` };
   await page.goto(s.login, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(1500);
@@ -66,7 +75,7 @@ export async function ensureLogin(page, site) {
   await Promise.all([page.waitForLoadState("domcontentloaded").catch(() => {}), btn.click()]);
   await page.waitForTimeout(3500);
   await page.goto(s.check, { waitUntil: "domcontentloaded" }); await page.waitForTimeout(2000);
-  return s.isOut(page.url())
+  return (await out())
     ? { ok: false, msg: `${s.name}：自動ログインできませんでした（ID・パスワードが変わった、または追加の確認が必要になった可能性）` }
     : { ok: true, msg: `${s.name}：ログインが切れていたため、自動でログインし直しました` };
 }

@@ -167,7 +167,7 @@ async function postEkichika(page, post, meta = {}) {
 const EB_CAT = { vacancy: "4", shift: "4", offer: "3", coupon: "3", appeal: "2", forward: "2" };
 async function postEsban(page, post, meta = {}) {
   await page.goto("https://es-ban.com/node/add/shop_news", { waitUntil: "load" }); await pause(page, 2000);
-  if (/\/user\/login/.test(page.url())) throw new Error("エステ番長にログインしていません");
+  if (/\/user\/login/.test(page.url()) || /アクセスは拒否/.test(await page.title().catch(() => ""))) throw new Error("エステ番長にログインしていません"); // ログインが切れると「アクセスは拒否されました」になる
   const form = page.locator("form").filter({ has: page.locator("input[name='title[0][value]']") });
   await one(form, "新着情報の入力欄");
   await (await one(form.locator("input[name='title[0][value]']"), "タイトルの欄")).fill(post.title); await pause(page, 300);
