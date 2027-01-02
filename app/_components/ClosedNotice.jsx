@@ -20,7 +20,7 @@ export default function ClosedNotice() {
         {(closure.body || []).map((t) => (
           <p className="closed-text" key={t}>{t}</p>
         ))}
-        <p className="closed-reopen">{closure.reopen}</p>
+        {closure.reopen && <p className="closed-reopen">{closure.reopen}</p>}
         {(closure.showTel || closure.showLine) && (
           <div className="closed-contact">
             <p className="closed-contact-h">お問い合わせ</p>
